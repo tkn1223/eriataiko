@@ -187,12 +187,12 @@ describe('BracketPage', () => {
 
     // 初期状態は予選リーグ側
     expect(screen.getByText('順位表（暫定）')).toBeInTheDocument();
-    expect(screen.queryByText('準決勝')).not.toBeInTheDocument();
+    expect(screen.queryByText('3位決定戦')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '決勝トーナメント' }));
 
     expect(screen.queryByText('順位表（暫定）')).not.toBeInTheDocument();
-    expect(screen.getByText('準決勝')).toBeInTheDocument();
+    expect(screen.getByText('3位決定戦')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '予選リーグ' }));
     expect(screen.getByText('順位表（暫定）')).toBeInTheDocument();
@@ -231,7 +231,7 @@ describe('BracketPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '決勝トーナメント' }));
 
     expect(screen.getByText('決勝トーナメントの組み合わせはまだありません')).toBeInTheDocument();
-    expect(screen.queryByText('準決勝')).not.toBeInTheDocument();
+    expect(screen.queryByText('3位決定戦')).not.toBeInTheDocument();
   });
 
   test('決勝の対戦が想定と違う数なら、件数つきで運営に知らせるよう案内が出る', () => {
@@ -240,7 +240,7 @@ describe('BracketPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '決勝トーナメント' }));
 
     expect(screen.getByText(/想定と違う形で登録されています（対戦が 5 件）/)).toBeInTheDocument();
-    expect(screen.queryByText('準決勝')).not.toBeInTheDocument();
+    expect(screen.queryByText('3位決定戦')).not.toBeInTheDocument();
   });
 
   test('決勝の対戦の並び順が重なっていれば、そのことが分かる一言つきで運営に知らせるよう案内が出る', () => {
@@ -253,6 +253,6 @@ describe('BracketPage', () => {
         '決勝トーナメントの組み合わせが、想定と違う形で登録されています（対戦の並び順が重なっています）。運営の方に知らせてください。'
       )
     ).toBeInTheDocument();
-    expect(screen.queryByText('準決勝')).not.toBeInTheDocument();
+    expect(screen.queryByText('3位決定戦')).not.toBeInTheDocument();
   });
 });

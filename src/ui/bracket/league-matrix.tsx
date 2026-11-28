@@ -31,7 +31,7 @@ export function LeagueMatrix({ teams, cards, onSelectCard, selfTeamNumber, selfT
   return (
     <section className="court-card mb-3 rounded-[18px] p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-[16px] font-extrabold">星取表</h2>
+        <h2 className="text-[16px] font-extrabold">予選リーグ表</h2>
         {selfTeamName !== undefined && (
           <span className="text-gold-ink bg-gold-soft border-gold-mine rounded-md border px-2 py-[5px] text-[11px] font-bold">
             自分：{selfTeamName}
@@ -49,7 +49,7 @@ export function LeagueMatrix({ teams, cards, onSelectCard, selfTeamNumber, selfT
               <th scope="col" className="w-[63px]" />
               {teams.map((column) => (
                 <th key={column.number} scope="col" className="p-0 align-bottom">
-                  <TeamLabel team={column} />
+                  <TeamLabel team={column} centered />
                 </th>
               ))}
             </tr>
@@ -99,9 +99,12 @@ export function LeagueMatrix({ teams, cards, onSelectCard, selfTeamNumber, selfT
   );
 }
 
-function TeamLabel({ team }: { team: Team }) {
+/** 上の段（列の見出し）は下のマスの真ん中にそろえる。左の列（行の見出し）は左寄せのまま。 */
+function TeamLabel({ team, centered = false }: { team: Team; centered?: boolean }) {
   return (
-    <span className="text-ink flex items-center gap-[3px] text-[11px] leading-tight font-extrabold tracking-[-0.5px] break-all">
+    <span
+      className={`text-ink flex items-center gap-[3px] text-[11px] leading-tight font-extrabold tracking-[-0.5px] break-all ${centered ? 'justify-center text-center' : ''}`}
+    >
       <span
         aria-hidden="true"
         className={`size-[7px] shrink-0 rounded-[2px] ${teamBgClass(team.number)}`}

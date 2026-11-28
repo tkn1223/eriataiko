@@ -205,10 +205,13 @@ describe('1e 終わった試合の詳しい画面', () => {
     expect(screen.queryByRole('link', { name: /得点を訂正する/ })).not.toBeInTheDocument();
   });
 
-  test('［星取表で見る ›］が出る', () => {
+  test('［予選リーグ表で見る ›］が出る', () => {
     renderDetail('m-2');
 
-    expect(screen.getByRole('link', { name: /星取表で見る/ })).toHaveAttribute('href', '/bracket');
+    expect(screen.getByRole('link', { name: /予選リーグ表で見る/ })).toHaveAttribute(
+      'href',
+      '/bracket'
+    );
   });
 
   test('押すところは 44px 以上の高さ', () => {
@@ -217,7 +220,9 @@ describe('1e 終わった試合の詳しい画面', () => {
     expect(screen.getByRole('link', { name: /得点を訂正する/ }).className).toMatch(
       /min-h-\[46px\]/
     );
-    expect(screen.getByRole('link', { name: /星取表で見る/ }).className).toMatch(/min-h-\[46px\]/);
+    expect(screen.getByRole('link', { name: /予選リーグ表で見る/ }).className).toMatch(
+      /min-h-\[46px\]/
+    );
   });
 });
 
@@ -228,7 +233,7 @@ describe('2c 訂正のあと', () => {
   test('上に緑の帯「訂正しました」が出る。出ていないときは出ない', () => {
     const { unmount } = renderDetail('m-2', { corrected: 2 });
     expect(screen.getByRole('status')).toHaveTextContent('訂正しました');
-    expect(screen.getByRole('status')).toHaveTextContent('星取表・順位も更新済み');
+    expect(screen.getByRole('status')).toHaveTextContent('予選リーグ表・順位も更新済み');
     unmount();
 
     renderDetail('m-2');

@@ -263,11 +263,11 @@ test.describe('対戦の詳細', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('「星取表に戻る」でも閉じる', async ({ page }) => {
+  test('「予選リーグ表に戻る」でも閉じる', async ({ page }) => {
     await page.goto('/bracket');
     await cell(page, hoku, sei).click();
 
-    await page.getByRole('button', { name: '星取表に戻る' }).click();
+    await page.getByRole('button', { name: '予選リーグ表に戻る' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
@@ -453,6 +453,40 @@ for (const width of [375, 390]) {
     }
   });
 
+  test(`${width}px 幅で、予選リーグ表の上の段のチーム名（色の印＋名前）は、下のマスの真ん中にそろう`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/bracket');
+
+    for (const [rowTeam, columnTeam] of [
+      [sei, nan],
+      [nan, chuo],
+      [nan, hoku],
+      [nan, sei],
+    ]) {
+      const header = page.getByRole('columnheader', { name: new RegExp(columnTeam) });
+      // 見出しの箱ではなく、色の印と名前の字そのものの左右を測る。箱は列の幅いっぱいなので、
+      // 左寄せでも箱の真ん中はマスの真ん中と同じになってしまう（最初はそれで素通りした）
+      const label = await header.evaluate((th) => {
+        const rects: DOMRect[] = [];
+        const mark = th.querySelector('[aria-hidden="true"]');
+        if (mark) rects.push(mark.getBoundingClientRect());
+        const walker = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          rects.push(...Array.from(range.getClientRects()).filter((rect) => rect.width > 0));
+        }
+        const left = Math.min(...rects.map((rect) => rect.left));
+        const right = Math.max(...rects.map((rect) => rect.right));
+        return { center: (left + right) / 2 };
+      });
+      const below = (await cell(page, rowTeam, columnTeam).boundingBox())!;
+      expect(Math.abs(label.center - (below.x + below.width / 2))).toBeLessThanOrEqual(2);
+    }
+  });
+
   test(`${width}px 幅で、決勝トーナメントは横に動かさず、準決勝・決勝・優勝・3位決定戦が画面の幅の中に収まる`, async ({
     page,
   }) => {
@@ -516,7 +550,7 @@ test('切り替え・マス・閉じるは、どれも高さ 44px 以上でタ�
   const closeBox = (await page.getByRole('button', { name: /閉じる/ }).boundingBox())!;
   expect(closeBox.height).toBeGreaterThanOrEqual(44);
 
-  const backBox = (await page.getByRole('button', { name: '星取表に戻る' }).boundingBox())!;
+  const backBox = (await page.getByRole('button', { name: '予選リーグ表に戻る' }).boundingBox())!;
   expect(backBox.height).toBeGreaterThanOrEqual(44);
 });
 

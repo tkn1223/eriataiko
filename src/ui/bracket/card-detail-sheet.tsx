@@ -44,7 +44,7 @@ function verdictOf(card: LeagueCard, teams: Team[]): string | null {
 
 /**
  * 星取表のマスを押したときに下から出る詳細シート。
- * 背景の暗い部分・「閉じる」・「星取表に戻る」・Esc のどれでも閉じる。
+ * 背景の暗い部分・「閉じる」・「予選リーグ表に戻る」・Esc のどれでも閉じる。
  */
 export function CardDetailSheet({ card, teams, selfTeamNumber, onClose }: Props) {
   if (!card) return null;
@@ -101,7 +101,7 @@ export function CardDetailSheet({ card, teams, selfTeamNumber, onClose }: Props)
         onClick={onClose}
         className="btn-end mt-3 h-12 w-full rounded-xl text-[14px] font-bold"
       >
-        星取表に戻る
+        予選リーグ表に戻る
       </button>
     </BottomSheet>
   );

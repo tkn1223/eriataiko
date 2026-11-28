@@ -63,7 +63,7 @@ test('「予選リーグ」「決勝トーナメント」の切り替えが出�
 
   await openTournamentTab(page);
   await expect(page.getByText('順位表（暫定）')).toHaveCount(0);
-  await expect(page.getByText('準決勝', { exact: true })).toBeVisible();
+  await expect(page.getByText('3位決定戦', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: '予選リーグ' }).click();
   await expect(page.getByText('順位表（暫定）')).toBeVisible();
@@ -292,10 +292,10 @@ test.describe('決勝トーナメント', () => {
     await page.goto('/bracket');
     await openTournamentTab(page);
 
-    await expect(page.getByText('準決勝', { exact: true })).toBeVisible();
-    await expect(page.getByText('決勝', { exact: true })).toBeVisible();
-    await expect(page.getByText('優勝', { exact: true })).toBeVisible();
-    await expect(page.getByText('3位決定戦')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '決勝', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '3位決定戦' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '準決勝' })).toHaveCount(0);
+    await expect(page.getByTestId(KO_BOX_TEST_IDS.semifinal1).getByText('準決勝①')).toBeVisible();
 
     // チームが入っている準決勝2: 空枠の名前（予選2位など）が表に残っていても、チーム名のほうが出る
     const semifinal2 = page.getByTestId(KO_BOX_TEST_IDS.semifinal2);
@@ -343,7 +343,21 @@ test.describe('決勝トーナメント', () => {
     await openTournamentTab(page);
 
     await expect(page.getByText(/🏆 優勝/)).toHaveCount(0);
-    await expect(page.getByText('まだ決まっていません')).toBeVisible();
+    await expect(page.getByText('まだ決まっていません')).toHaveCount(0);
+    await expect(page.getByTestId('ko-champion-box')).toHaveText('優勝 未確定');
+    // 優勝の札は決勝の箱の中の、いちばん上
+    const finalBox = page.getByTestId(KO_BOX_TEST_IDS.final);
+    await expect(finalBox.getByTestId('ko-champion-box')).toBeVisible();
+    await expect(finalBox.getByText('VS')).toBeVisible();
+  });
+
+  test('準決勝の状態の言葉は 試合中 / 試合前 / 終了 で、「まだ」は出ない', async ({ page }) => {
+    await page.goto('/bracket');
+    await openTournamentTab(page);
+
+    await expect(page.getByTestId(KO_BOX_TEST_IDS.semifinal2).getByText('試合中')).toBeVisible();
+    await expect(page.getByTestId(KO_BOX_TEST_IDS.semifinal1).getByText('試合前')).toBeVisible();
+    await expect(page.getByText('まだ', { exact: true })).toHaveCount(0);
   });
 });
 
@@ -374,14 +388,18 @@ test.describe('終わった決勝の対戦があるとき', () => {
     await expect(page.getByRole('button', { name: /の対戦$/ })).toHaveCount(12);
   });
 
-  test('決勝の対戦が終わって勝ちが決まると「🏆 優勝：◯◯」が出る', async ({ page }) => {
+  test('決勝の対戦が終わって勝ちが決まると、決勝の箱の札に「🏆 優勝 ◯◯」が出る（黒い帯は無い）', async ({
+    page,
+  }) => {
     await createFinishedFinalScenario();
     await page.goto('/bracket');
     await openTournamentTab(page);
 
-    await expect(page.getByText(`🏆 優勝：${FINAL_WINNER_TEAM_NAME}`)).toBeVisible();
-
     const finalBox = page.getByTestId(KO_BOX_TEST_IDS.final);
+    await expect(finalBox.getByTestId('ko-champion-box')).toHaveText(
+      `🏆 優勝 ${FINAL_WINNER_TEAM_NAME}`
+    );
+    await expect(page.getByText(`🏆 優勝：${FINAL_WINNER_TEAM_NAME}`)).toHaveCount(0);
     await expect(finalBox).toHaveAttribute('data-status', 'done');
     await expect(finalBox.getByTestId('ko-score-a')).toHaveText('1');
     await expect(finalBox.getByTestId('ko-score-b')).toHaveText('0');
@@ -487,7 +505,7 @@ for (const width of [375, 390]) {
     }
   });
 
-  test(`${width}px 幅で、決勝トーナメントは横に動かさず、準決勝・決勝・優勝・3位決定戦が画面の幅の中に収まる`, async ({
+  test(`${width}px 幅で、決勝トーナメントは横に動かさず、決勝・準決勝 2 つ・3位決定戦が画面の幅の中に収まる`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -501,7 +519,6 @@ for (const width of [375, 390]) {
       KO_BOX_TEST_IDS.semifinal1,
       KO_BOX_TEST_IDS.semifinal2,
       KO_BOX_TEST_IDS.final,
-      'ko-champion-box',
       KO_BOX_TEST_IDS.thirdPlace,
     ];
     for (const testId of testIds) {
@@ -513,6 +530,32 @@ for (const width of [375, 390]) {
         .getByTestId(testId)
         .evaluate((el) => el.scrollWidth > el.clientWidth);
       expect(overflow, testId).toBe(false);
+    }
+  });
+
+  test(`${width}px 幅で、決勝・3位決定戦の点数「A-B」は 1 行に収まり、横にはみ出さない`, async ({
+    page,
+  }) => {
+    await createFinishedFinalScenario();
+    try {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/bracket');
+      await openTournamentTab(page);
+
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width
+      );
+      const finalBox = page.getByTestId(KO_BOX_TEST_IDS.final);
+      const score = finalBox.getByTestId('ko-score-a').locator('..');
+      await expect(score).toHaveText('1-0');
+      const box = (await score.boundingBox())!;
+      // 1 行なら、高さは字の高さ（28px の字で 40px 未満）。折り返すと 2 行ぶんになる
+      expect(box.height).toBeLessThan(40);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      const overflow = await finalBox.evaluate((el) => el.scrollWidth > el.clientWidth);
+      expect(overflow).toBe(false);
+    } finally {
+      await deleteFinishedFinalScenario();
     }
   });
 

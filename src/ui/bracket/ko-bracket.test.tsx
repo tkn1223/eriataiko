@@ -34,44 +34,92 @@ const beforeLeagueEnds: KoBracketData = {
 };
 
 describe('KoBracket', () => {
-  test('決勝トーナメント側に 準決勝・決勝・優勝・3位決定戦 が出る', () => {
+  test('見出しは「決勝」「3位決定戦」の 2 つだけで、「準決勝」の見出しは無い', () => {
     render(<KoBracket data={beforeLeagueEnds} />);
 
-    expect(screen.getByText('準決勝')).toBeInTheDocument();
-    expect(screen.getByText('決勝')).toBeInTheDocument();
-    expect(screen.getByText('優勝')).toBeInTheDocument();
-    expect(screen.getByText('3位決定戦')).toBeInTheDocument();
+    const headings = screen.getAllByRole('heading').map((heading) => heading.textContent);
+    expect(headings).toEqual(['決勝', '3位決定戦']);
+    for (const heading of screen.getAllByRole('heading')) {
+      expect(heading).toHaveClass('font-mincho');
+    }
   });
 
-  test('上から 準決勝 → 決勝 → 優勝 → 3位決定戦 の順に縦に並ぶ（横に動かす枠は無い）', () => {
+  test('上から 決勝の見出し → 決勝の箱 → 準決勝①② → 3位決定戦の見出し → 3位決定戦の箱 の順に並ぶ', () => {
     const { container } = render(<KoBracket data={beforeLeagueEnds} />);
 
-    const headings = screen.getAllByRole('heading').map((heading) => heading.textContent);
-    // 3位決定戦は箱の左上に名前が出るので、区切りの見出しは準決勝と決勝だけ
-    expect(headings).toEqual(['準決勝', '決勝']);
-    // 優勝の箱は、決勝の下・3位決定戦の上
-    const champion = screen.getByTestId('ko-champion-box');
-    const position = (element: Element) => container.innerHTML.indexOf(element.outerHTML);
-    expect(position(champion)).toBeGreaterThan(position(screen.getByTestId('ko-match-final')));
-    expect(position(champion)).toBeLessThan(position(screen.getByText('3位決定戦')));
+    const html = container.innerHTML;
+    const at = (element: Element) => html.indexOf(element.outerHTML);
+    const [finalHeading, thirdHeading] = screen.getAllByRole('heading');
+    const order = [
+      finalHeading,
+      screen.getByTestId('ko-match-final'),
+      screen.getByTestId('ko-match-semi-1'),
+      screen.getByTestId('ko-match-semi-2'),
+      thirdHeading,
+      screen.getByTestId('ko-match-third'),
+    ].map(at);
+    expect(order).toEqual([...order].sort((x, y) => x - y));
+    expect(new Set(order).size).toBe(order.length);
     expect(container.querySelector('.overflow-x-auto')).toBeNull();
   });
 
-  test('3位決定戦の箱の左上に「3位決定戦」と状態（まだ）が出る', () => {
+  test('優勝の札は決勝の箱の中にある', () => {
     render(<KoBracket data={beforeLeagueEnds} />);
 
-    const box = screen.getByTestId('ko-match-third');
-    expect(within(box).getByText('3位決定戦')).toBeInTheDocument();
-    expect(within(box).getByText('まだ')).toBeInTheDocument();
+    const finalBox = screen.getByTestId('ko-match-final');
+    expect(within(finalBox).getByTestId('ko-champion-box')).toBeInTheDocument();
   });
 
-  test('準決勝の箱の上に「準決勝①」「準決勝②」と状態（まだ）が出る', () => {
+  test('3位決定戦の箱には優勝の札が無く、準決勝①②の箱の上に名前と状態「試合前」が出る', () => {
     render(<KoBracket data={beforeLeagueEnds} />);
 
+    expect(
+      within(screen.getByTestId('ko-match-third')).queryByTestId('ko-champion-box')
+    ).not.toBeInTheDocument();
     const first = screen.getByTestId('ko-match-semi-1');
     expect(within(first).getByText('準決勝①')).toBeInTheDocument();
-    expect(within(first).getByText('まだ')).toBeInTheDocument();
+    expect(within(first).getByText('試合前')).toBeInTheDocument();
     expect(within(screen.getByTestId('ko-match-semi-2')).getByText('準決勝②')).toBeInTheDocument();
+    expect(screen.queryByText('まだ')).not.toBeInTheDocument();
+  });
+
+  test('3位決定戦の箱も、試合中なら「試合中」の札が出る', () => {
+    const data: KoBracketData = {
+      ...beforeLeagueEnds,
+      thirdPlace: koMatch('third', {
+        slotA: team('愛知南', 1),
+        slotB: team('愛知北', 3),
+        status: 'live',
+        scoreA: 0,
+        scoreB: 1,
+      }),
+    };
+    render(<KoBracket data={data} />);
+
+    expect(within(screen.getByTestId('ko-match-third')).getByText('試合中')).toBeInTheDocument();
+  });
+
+  test('準決勝の箱は、試合中なら緑の枠で、行の高さが 46px 以上、点数は 22px', () => {
+    const data: KoBracketData = {
+      ...beforeLeagueEnds,
+      semifinals: [
+        koMatch('semi-1', {
+          slotA: team('愛知南', 1),
+          slotB: team('愛知西', 4),
+          status: 'live',
+          scoreA: 1,
+          scoreB: 0,
+        }),
+        beforeLeagueEnds.semifinals[1],
+      ],
+    };
+    render(<KoBracket data={data} />);
+
+    const box = screen.getByTestId('ko-match-semi-1');
+    expect(box).toHaveClass('border-status-live-dot');
+    expect(within(box).getByText('愛知南').parentElement).toHaveClass('min-h-[46px]');
+    expect(within(box).getByTestId('ko-score-a')).toHaveClass('text-[22px]');
+    expect(within(box).getByText('愛知南')).toHaveClass('text-[15px]');
   });
 
   test('終わった準決勝の箱には「終了」が出る', () => {
@@ -93,16 +141,42 @@ describe('KoBracket', () => {
     expect(within(screen.getByTestId('ko-match-semi-1')).getByText('終了')).toBeInTheDocument();
   });
 
-  test('決勝は、まだなら真ん中が「vs」で、試合の数字は出ない', () => {
+  test('決勝・3位決定戦は、点数が無ければ真ん中に「VS」が出て、空の枠は名前の札で出る', () => {
     render(<KoBracket data={beforeLeagueEnds} />);
 
-    expect(within(screen.getByTestId('ko-match-final')).getByText('vs')).toBeInTheDocument();
+    for (const id of ['final', 'third']) {
+      const box = screen.getByTestId(`ko-match-${id}`);
+      expect(within(box).getByText('VS')).toBeInTheDocument();
+      expect(within(box).queryByTestId('ko-score-a')).not.toBeInTheDocument();
+    }
+    expect(screen.getByText('準決勝1 勝者')).toHaveClass('bg-fill-row');
   });
 
-  test('決勝の自分のチームの下に「自分のチーム」が出る。自分が出ていなければ出ない', () => {
+  test('決勝・3位決定戦の点数「A-B」は折り返さない', () => {
+    const data: KoBracketData = {
+      ...beforeLeagueEnds,
+      final: koMatch('final', {
+        slotA: team('愛知南', 1),
+        slotB: team('愛知北', 3),
+        status: 'done',
+        scoreA: 2,
+        scoreB: 1,
+      }),
+    };
+    render(<KoBracket data={data} />);
+
+    const finalBox = screen.getByTestId('ko-match-final');
+    expect(within(finalBox).getByTestId('ko-score-a').parentElement).toHaveClass(
+      'whitespace-nowrap'
+    );
+    expect(finalBox).toHaveTextContent('2-1');
+  });
+
+  test('決勝・3位決定戦の自分のチームの下に「自分のチーム」が出る。自分が出ていなければ出ない', () => {
     const data: KoBracketData = {
       ...beforeLeagueEnds,
       final: koMatch('final', { slotA: team('愛知南', 1), slotB: team('愛知北', 3) }),
+      thirdPlace: koMatch('third', { slotA: team('愛知西', 4), slotB: team('愛知東', 2) }),
     };
     const { unmount } = render(<KoBracket data={data} selfTeamNumber={1} />);
     expect(within(screen.getByTestId('ko-match-final')).getAllByText('自分のチーム')).toHaveLength(
@@ -110,23 +184,34 @@ describe('KoBracket', () => {
     );
     unmount();
 
+    const third = render(<KoBracket data={data} selfTeamNumber={2} />);
+    expect(within(screen.getByTestId('ko-match-third')).getAllByText('自分のチーム')).toHaveLength(
+      1
+    );
+    third.unmount();
+
     render(<KoBracket data={data} />);
     expect(screen.queryByText('自分のチーム')).not.toBeInTheDocument();
   });
 
-  test('優勝が決まっていなければ「優勝」の箱に「まだ決まっていません」が出る', () => {
+  test('優勝が決まっていなければ、決勝の箱の札に「優勝 未確定」が出る', () => {
     render(<KoBracket data={beforeLeagueEnds} />);
 
-    expect(screen.getByText('まだ決まっていません')).toBeInTheDocument();
+    expect(screen.getByTestId('ko-champion-box')).toHaveTextContent('優勝 未確定');
+    expect(screen.queryByText('まだ決まっていません')).not.toBeInTheDocument();
   });
 
-  test('優勝が決まっていれば「優勝」の箱にチーム名が出て、「まだ決まっていません」は出ない', () => {
+  test('優勝が決まっていれば、札に「🏆 優勝 チーム名」が出て、黒い帯も「まだ」も出ない', () => {
     render(
       <KoBracket data={{ ...beforeLeagueEnds, champion: { decided: true, teamName: '愛知南' } }} />
     );
 
-    expect(screen.getByTestId('ko-champion-box')).toHaveTextContent('優勝愛知南');
+    const box = screen.getByTestId('ko-champion-box');
+    expect(box).toHaveTextContent('🏆 優勝 愛知南');
+    expect(box).toHaveClass('bg-ink');
+    expect(screen.queryByText('🏆 優勝：愛知南')).not.toBeInTheDocument();
     expect(screen.queryByText('まだ決まっていません')).not.toBeInTheDocument();
+    expect(screen.getAllByText(/優勝/)).toHaveLength(1);
   });
 
   test('決まっていない枠は、表に入っている空枠の名前がそのまま出る', () => {
@@ -174,20 +259,6 @@ describe('KoBracket', () => {
     render(<KoBracket data={{ ...beforeLeagueEnds, leagueFinished: true }} />);
 
     expect(screen.queryByText('組み合わせは予選リーグ終了後に確定します')).not.toBeInTheDocument();
-  });
-
-  test('優勝が決まっていれば「🏆 優勝：◯◯」の帯を出す', () => {
-    render(
-      <KoBracket data={{ ...beforeLeagueEnds, champion: { decided: true, teamName: '愛知南' } }} />
-    );
-
-    expect(screen.getByText('🏆 優勝：愛知南')).toBeInTheDocument();
-  });
-
-  test('優勝が決まっていなければ、優勝の帯は出ない', () => {
-    render(<KoBracket data={beforeLeagueEnds} />);
-
-    expect(screen.queryByText(/🏆 優勝/)).not.toBeInTheDocument();
   });
 
   test('進行中の対戦には「試合中」の札が出て、その数字（勝ち試合数）が出る', () => {

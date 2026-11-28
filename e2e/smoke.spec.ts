@@ -66,7 +66,7 @@ test('メニューを押すと画面が切り替わる', async ({ page }) => {
   await expect(page).toHaveURL(/\/bracket$/);
   // 対戦表は e2e/bracket.spec.ts で詳しく見るので、ここでは切り替わったことだけ確認する。
   // 本文の大きな「対戦表」の見出しは #92 でやめた（画面の名前は上の帯に出す）ので、星取表の見出しで見る
-  await expect(page.getByRole('heading', { name: '星取表' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '予選リーグ表' })).toBeVisible();
 });
 
 test('上の帯は 60px（副題がある 2 行のとき）で、大会名と副題は帯の左右の真ん中にそろう', async ({

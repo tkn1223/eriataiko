@@ -106,7 +106,7 @@ describe('LeagueMatrix', () => {
   test('星取表のカードに「対戦中」「対戦終了」の数の文字は出ない', () => {
     renderMatrix();
 
-    expect(screen.getByRole('heading', { name: '星取表' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '予選リーグ表' })).toBeInTheDocument();
     expect(screen.queryByText(/対戦中|対戦終了/)).not.toBeInTheDocument();
   });
 

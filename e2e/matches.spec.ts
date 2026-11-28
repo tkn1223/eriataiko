@@ -487,7 +487,7 @@ test.describe('試合の詳しい画面', () => {
     await expect(table.getByTestId('result-row-A')).toContainText('棄権');
     await expect(page.getByText(/入力担当：/)).toContainText(NEXT_A[0]);
     await expect(page.getByRole('link', { name: /得点を訂正する/ })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: /星取表で見る/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /予選リーグ表で見る/ })).toBeVisible();
   });
 
   test('一覧に無い試合の id を開くと、見つかりませんの画面になる', async ({ page }) => {

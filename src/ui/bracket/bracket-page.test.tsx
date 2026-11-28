@@ -154,7 +154,7 @@ describe('BracketPage', () => {
   test('チームに入っている人には、星取表カードの右上に「自分：愛知中央」の札が出る', () => {
     renderPage();
 
-    const card = screen.getByRole('heading', { name: '星取表' }).closest('section');
+    const card = screen.getByRole('heading', { name: '予選リーグ表' }).closest('section');
     expect(card).not.toBeNull();
     expect(within(card as HTMLElement).getByText('自分：愛知中央')).toBeInTheDocument();
   });
@@ -173,11 +173,11 @@ describe('BracketPage', () => {
     expect(screen.queryByText(/自分：/)).not.toBeInTheDocument();
   });
 
-  test('「星取表に戻る」でも、詳細が閉じる', () => {
+  test('「予選リーグ表に戻る」でも、詳細が閉じる', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: '愛知南 対 愛知中央 の対戦' }));
 
-    fireEvent.click(screen.getByRole('button', { name: '星取表に戻る' }));
+    fireEvent.click(screen.getByRole('button', { name: '予選リーグ表に戻る' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

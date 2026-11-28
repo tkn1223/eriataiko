@@ -146,11 +146,11 @@ describe('CardDetailSheet', () => {
     expect(within(waiting).queryByText(/^\d+$/)).not.toBeInTheDocument();
   });
 
-  test('黒いボタン「星取表に戻る」を押すと閉じる（onClose が呼ばれる）', () => {
+  test('黒いボタン「予選リーグ表に戻る」を押すと閉じる（onClose が呼ばれる）', () => {
     const onClose = vi.fn();
     render(<CardDetailSheet card={doneCard} teams={teams} onClose={onClose} />);
 
-    fireEvent.click(screen.getByRole('button', { name: '星取表に戻る' }));
+    fireEvent.click(screen.getByRole('button', { name: '予選リーグ表に戻る' }));
     expect(onClose).toHaveBeenCalled();
   });
 

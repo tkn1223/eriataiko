@@ -342,7 +342,7 @@ export function MatchDetail({
             <path d="M5 12.5l4.5 4.5L19 7.5" />
           </svg>
           訂正しました
-          <span className="ml-auto text-[12px] font-bold">星取表・順位も更新済み</span>
+          <span className="ml-auto text-[12px] font-bold">予選リーグ表・順位も更新済み</span>
         </div>
       )}
 
@@ -416,7 +416,7 @@ export function MatchDetail({
             </Link>
           )}
           <Link href="/bracket" className={WHITE_BUTTON}>
-            星取表で見る ›
+            予選リーグ表で見る ›
           </Link>
         </div>
       )}

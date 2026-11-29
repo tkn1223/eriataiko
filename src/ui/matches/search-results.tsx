@@ -41,7 +41,7 @@ export function SearchResults({ board, query }: { board: BoardMatch[]; query: st
         (section) =>
           section.items.length > 0 && (
             <section key={section.key} className="flex flex-col gap-2">
-              <h2 className="mt-1.5 text-[12.5px] font-extrabold text-[#666]">{section.title}</h2>
+              <h2 className="section-title mt-1.5 text-[18px] text-[#666]">{section.title}</h2>
               <ul className="flex flex-col gap-2">
                 {section.items.map((match) => (
                   <MatchRow key={match.matchId} match={match} location={locationOf(match)} />

@@ -429,7 +429,9 @@ function CourtHeader({
     // 左の空き列は、名前を真ん中に保つための重し（2026-11-26 yosuke さん）
     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
       <span aria-hidden="true" />
-      <span className="text-[26px] font-extrabold tracking-[0.02em]">コート{courtNumber}</span>
+      <span className="font-mincho text-[26px] font-black tracking-[0.02em]">
+        コート{courtNumber}
+      </span>
       <div className="flex flex-col items-center gap-1 justify-self-end">
         {classLabel && <ClassChip classLabel={classLabel} large />}
         <StatusPill {...status} />

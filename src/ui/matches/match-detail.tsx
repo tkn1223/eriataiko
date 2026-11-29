@@ -210,7 +210,7 @@ function Neighbours({ match, board }: { match: BoardMatch; board: BoardMatch[] }
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-[12.5px] font-extrabold text-[#666]">コート{match.courtNumber}の前後</h2>
+      <h2 className="section-title text-[18px] text-[#666]">コート{match.courtNumber}の前後</h2>
       <ul className="border-line divide-line divide-y rounded-2xl border bg-white">
         {previous && (
           <li>

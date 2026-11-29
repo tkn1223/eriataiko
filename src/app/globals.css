@@ -207,6 +207,24 @@ body {
   font-family: 'Hiragino Mincho ProN', 'Noto Serif CJK JP', 'Noto Serif JP', serif;
 }
 
+/* まとまりの見出し（「予選リーグ表」「コート未定」など）。決勝トーナメントの「決勝 ——」と同じ形で、
+   明朝の太字＋右に細い線。中身の名前・点数はゴシックのまま（大きな数字はゴシックのほうが読みやすい）
+   （2026-11-29 yosuke さん） */
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'Hiragino Mincho ProN', 'Noto Serif CJK JP', 'Noto Serif JP', serif;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+.section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--color-line);
+}
+
 /* 下のメニュー */
 .app-nav {
   background: linear-gradient(180deg, var(--color-nav-from), var(--color-nav-to));

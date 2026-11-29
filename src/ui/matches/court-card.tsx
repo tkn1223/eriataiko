@@ -120,7 +120,9 @@ export function CourtCard({ courtNumber, matches, onOpen }: Props) {
         className="flex min-h-11 w-full flex-col gap-2 px-3.5 pt-3 pb-1.5 text-left"
       >
         <span className="flex items-center gap-2">
-          <span className="text-[21px] font-extrabold whitespace-nowrap">コート{courtNumber}</span>
+          <span className="font-mincho text-[21px] font-black tracking-[0.02em] whitespace-nowrap">
+            コート{courtNumber}
+          </span>
           {current && <ClassChip classLabel={current.classLabel} large />}
           <span className="ml-auto">
             <CourtStatusPill status={summary.status} />

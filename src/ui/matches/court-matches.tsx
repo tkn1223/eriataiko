@@ -37,7 +37,7 @@ export function CourtMatches({
   return (
     <div data-testid="court-matches" className="flex flex-col gap-1.5 pt-3">
       <h2 className="flex items-center gap-2 text-[26px] font-extrabold">
-        コート{courtNumber}
+        <span className="font-mincho font-black tracking-[0.02em]">コート{courtNumber}</span>
         {classLabel && <ClassChip classLabel={classLabel} large />}
         <span className="ml-auto text-[12px]">
           <CourtStatusPill status={summary.status} />

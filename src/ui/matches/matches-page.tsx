@@ -177,7 +177,7 @@ export function MatchesPage({
             ))}
             {undecidedCourt && (
               <section data-testid="matches-undecided" className="flex flex-col gap-2 pt-2">
-                <h2 className="text-[12.5px] font-extrabold text-[#666]">コート未定</h2>
+                <h2 className="section-title text-[18px] text-[#666]">コート未定</h2>
                 <ul className="flex flex-col gap-2">
                   {undecidedCourt.matches.map((match) => (
                     <MatchRow key={match.matchId} match={match} />

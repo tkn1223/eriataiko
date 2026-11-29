@@ -117,7 +117,7 @@ export function MyPage({ profile, record, remainingCount, matches }: Props) {
 
       {later.length > 0 && (
         <section data-testid="later-matches" className="flex flex-col gap-2.5">
-          <h2 className="text-ink-3 px-0.5 pt-1 text-[15px] font-extrabold">そのあとの試合</h2>
+          <h2 className="section-title text-ink-3 px-0.5 pt-1 text-[18px]">そのあとの試合</h2>
           <ul className="flex flex-col gap-2.5">
             {later.map((match) => (
               <LaterMatchCard key={match.id} match={match} />
@@ -132,7 +132,7 @@ export function MyPage({ profile, record, remainingCount, matches }: Props) {
             data-testid="finished-heading"
             className="flex items-center justify-between gap-2 px-0.5 pt-1"
           >
-            <h2 className="text-[16px] font-extrabold">終わった試合</h2>
+            <h2 className="section-title flex-1 text-[18px]">終わった試合</h2>
             <span className="tabular text-[20px] font-black">{recordText(record)}</span>
           </div>
           <ul
@@ -170,7 +170,7 @@ function Heading({ profile }: { profile: MyProfile }) {
       </div>
       {/* 長い名前でも横にはみ出さず折り返すよう min-w-0 を付ける */}
       <div className="flex min-w-0 flex-col gap-1">
-        <p className="text-[22px] leading-tight font-extrabold [overflow-wrap:anywhere]">
+        <p className="font-mincho text-[22px] leading-tight font-black [overflow-wrap:anywhere]">
           {profile.name}
         </p>
         <div className="text-ink-3 flex flex-wrap items-center gap-2 text-[15px] font-semibold">
@@ -190,7 +190,7 @@ function NextMatchCard({ match }: { match: MyMatch }) {
       className={`${GOLD_FRAME_CLASS} flex flex-col gap-2.5 px-[18px] pt-4 pb-[18px]`}
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-gold-ink text-[15px] font-extrabold">次の試合</h2>
+        <h2 className="section-title text-gold-ink flex-1 text-[18px]">次の試合</h2>
         <ClassPill label={match.classLabel} size="large" />
       </div>
 
@@ -239,7 +239,7 @@ function AllFinishedFrame({ record }: { record: MyRecord }) {
       data-testid="all-finished"
       className={`${GOLD_FRAME_CLASS} flex flex-col gap-1 p-[18px]`}
     >
-      <h2 className="text-gold-ink text-[15px] font-extrabold">全試合が終わりました</h2>
+      <h2 className="section-title text-gold-ink text-[18px]">全試合が終わりました</h2>
       <p className="tabular text-[44px] leading-[1.15] font-black">{recordText(record)}</p>
     </section>
   );

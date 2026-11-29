@@ -31,7 +31,7 @@ export function LeagueMatrix({ teams, cards, onSelectCard, selfTeamNumber, selfT
   return (
     <section className="court-card mb-3 rounded-[18px] p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-[16px] font-extrabold">予選リーグ表</h2>
+        <h2 className="section-title flex-1 text-[18px]">予選リーグ表</h2>
         {selfTeamName !== undefined && (
           <span className="text-gold-ink bg-gold-soft border-gold-mine rounded-md border px-2 py-[5px] text-[11px] font-bold">
             自分：{selfTeamName}

@@ -19,7 +19,7 @@ function teamName(teams: Team[], teamNumber: number) {
 export function StandingsTable({ teams, rows }: Props) {
   return (
     <section className="court-card mb-3 rounded-[18px] p-3">
-      <h2 className="mb-2 text-[16px] font-extrabold">順位表（暫定）</h2>
+      <h2 className="section-title mb-2 text-[18px]">順位表（暫定）</h2>
       <div data-testid="standings-scroll">
         {/* 横に動かす枠は作らない。5 列は 375px（iPhone SE）でも枠に収まる */}
         <table className="w-full border-collapse">

@@ -181,6 +181,20 @@ describe('myページの「お知らせを受け取る」', () => {
     expect(screen.queryByRole('button', { name: 'お知らせを受け取る' })).not.toBeInTheDocument();
   });
 
+  test('受け口（sw.js）の登録に失敗したら、「対応していない」ではなく開き直す案内を日本語で出す', async () => {
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { register: vi.fn().mockRejectedValue(new Error('register failed')) },
+    });
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<PushOptIn />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/開き直してください/);
+    expect(screen.queryByText(/対応していません/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'お知らせを受け取る' })).not.toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
   test('公開鍵が未設定なら、ボタンを出さずに「お知らせの準備ができていません」と出す', async () => {
     vi.stubEnv('NEXT_PUBLIC_VAPID_PUBLIC_KEY', '');
     render(<PushOptIn />);

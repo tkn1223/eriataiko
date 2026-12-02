@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { RetiredNote } from '@/ui/components/retired-note';
 import { ReenterButton } from '@/ui/enter/reenter-button';
+import { PushOptIn } from '@/ui/me/push-opt-in';
 import { NavbarSubtitle } from '@/ui/navbar-subtitle';
 import {
   classColorClasses,
@@ -145,6 +146,10 @@ export function MyPage({ profile, record, remainingCount, matches }: Props) {
           </ul>
         </section>
       )}
+
+      {/* お知らせの受け取り。MyPage は選手にしか出さないので、観戦者には出ない。
+          戻るボタンの前に置く（戻るボタンを一番下のままにするため） */}
+      <PushOptIn />
 
       {/* 押した時点で退場し、チームを選ぶ最初の画面へ移る。確認は挟まない（位置が一番下なので誤タップしにくい） */}
       <div className="border-line mt-2 border-t pt-5">

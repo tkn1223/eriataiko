@@ -345,14 +345,12 @@ describe('お知らせの宛先（push_subscriptions）は anon から読めず�
   beforeAll(async () => {
     const { data: participant } = await admin.from('participants').select('id').limit(1).single();
     participantId = participant!.id;
-    const { error } = await admin
-      .from('push_subscriptions')
-      .insert({
-        endpoint,
-        p256dh: 'p256dh-original',
-        auth: 'auth-original',
-        participant_id: participantId,
-      });
+    const { error } = await admin.from('push_subscriptions').insert({
+      endpoint,
+      p256dh: 'p256dh-original',
+      auth: 'auth-original',
+      participant_id: participantId,
+    });
     expect(error, `宛先の準備に失敗: ${error?.message}`).toBeNull();
   });
 

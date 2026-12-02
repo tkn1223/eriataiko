@@ -331,3 +331,67 @@ describe('試合の入力担当の列は anon から読めるが書けない', (
     expect(new Date(data!.scorer_claimed_at!).toISOString()).toBe(scoredAt);
   });
 });
+
+/**
+ * お知らせの宛先（push_subscriptions）。
+ * ほかの表と違い、**読むこともできない**。宛先（endpoint）を知られると、その人に
+ * お知らせを送りつけられるため。触れるのは入口（Route Handler の service_role）だけ。
+ * 仕様: docs/specs/2026-12-02-pwa.md
+ */
+describe('お知らせの宛先（push_subscriptions）は anon から読めず書けない', () => {
+  const endpoint = `https://push.example.test/rls-${Math.random().toString(36).slice(2, 10)}`;
+  let participantId = '';
+
+  beforeAll(async () => {
+    const { data: participant } = await admin.from('participants').select('id').limit(1).single();
+    participantId = participant!.id;
+    const { error } = await admin.from('push_subscriptions').insert({
+      endpoint,
+      p256dh: 'p256dh-original',
+      auth: 'auth-original',
+      participant_id: participantId,
+    });
+    expect(error, `宛先の準備に失敗: ${error?.message}`).toBeNull();
+  });
+
+  afterAll(async () => {
+    await admin.from('push_subscriptions').delete().eq('endpoint', endpoint);
+  });
+
+  test('宛先は読めない', async () => {
+    const { data, error } = await anon
+      .from('push_subscriptions')
+      .select('endpoint')
+      .eq('endpoint', endpoint);
+    const leaked = !error && (data?.length ?? 0) > 0;
+    expect(leaked).toBe(false);
+  });
+
+  test('宛先は追加できない', async () => {
+    const injected = `${endpoint}-injected`;
+    await anon
+      .from('push_subscriptions')
+      .insert({ endpoint: injected, p256dh: 'x', auth: 'x', participant_id: participantId });
+
+    const { data } = await admin.from('push_subscriptions').select('id').eq('endpoint', injected);
+    expect(data).toEqual([]);
+  });
+
+  test('宛先は書き換えられない', async () => {
+    await anon.from('push_subscriptions').update({ p256dh: 'tampered' }).eq('endpoint', endpoint);
+
+    const { data } = await admin
+      .from('push_subscriptions')
+      .select('p256dh')
+      .eq('endpoint', endpoint)
+      .single();
+    expect(data!.p256dh).toBe('p256dh-original');
+  });
+
+  test('宛先は削除できない', async () => {
+    await anon.from('push_subscriptions').delete().eq('endpoint', endpoint);
+
+    const { data } = await admin.from('push_subscriptions').select('id').eq('endpoint', endpoint);
+    expect(data).toHaveLength(1);
+  });
+});

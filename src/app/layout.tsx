@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   description: 'コート進行表と勝ち上がりトーナメント表',
   // 大会関係者だけが見るページなので検索させない
   robots: { index: false, follow: false },
+  // iPhone のホーム画面のアイコン（180px）
+  icons: { apple: '/apple-icon.png' },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
@@ -22,6 +24,8 @@ export const viewport: Viewport = {
   userScalable: false,
   // ノッチ端末で Konsta の safe-areas を効かせるのに必須
   viewportFit: 'cover',
+  // globals.css の --color-brand-primary と同じ色。ダークモードは使わないので 1 色だけ
+  themeColor: '#007aff',
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

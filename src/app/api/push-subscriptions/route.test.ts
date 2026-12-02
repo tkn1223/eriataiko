@@ -111,6 +111,24 @@ describe('POST /api/push-subscriptions（宛先を保存する）', () => {
     );
   });
 
+  test('宛先が https でない・長すぎる・鍵の形が違うなら 400 で、行は作らない', async () => {
+    enterAs(fixture.people.minamiTaro.session);
+    const keys = { p256dh: 'p256dh-key', auth: 'auth-key' };
+    const badBodies = [
+      { endpoint: 'http://push.example.test/plain-http', keys },
+      { endpoint: 'javascript:alert(1)', keys },
+      { endpoint: `https://push.example.test/${'a'.repeat(2048)}`, keys },
+      { endpoint: newEndpoint(), keys: { p256dh: 'not base64!', auth: 'auth-key' } },
+      { endpoint: newEndpoint(), keys: { p256dh: 'p256dh-key', auth: 'a'.repeat(513) } },
+    ];
+    // 万一できてしまっても後片付けで消えるように、片付けの一覧に入れておく
+    endpoints.push(...badBodies.map((body) => body.endpoint));
+    for (const body of badBodies) {
+      expect((await post(body)).status, JSON.stringify(body).slice(0, 80)).toBe(400);
+      expect(await rowsOf(body.endpoint)).toEqual([]);
+    }
+  });
+
   test('選手が送ると表に 1 行でき、書き込みの記録が残る', async () => {
     const person = fixture.people.minamiTaro;
     enterAs(person.session);
@@ -189,6 +207,16 @@ describe('DELETE /api/push-subscriptions（受け取るのをやめる）', () =
       .eq('player_id', person.session.playerId)
       .eq('action', 'push-subscription.delete');
     expect(logs!.length).toBeGreaterThan(0);
+  });
+
+  test('参加者として登録されていない人が押しても、エラーにならず何も消えない', async () => {
+    const endpoint = newEndpoint();
+    enterAs(fixture.people.minamiTaro.session);
+    await post(subscription(endpoint));
+
+    enterAs(fixture.stranger);
+    expect((await del({ endpoint })).status).toBe(200);
+    expect(await rowsOf(endpoint)).toHaveLength(1);
   });
 
   test('他人の宛先は消せない', async () => {

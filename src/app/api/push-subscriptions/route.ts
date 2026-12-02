@@ -18,16 +18,30 @@ import {
  * 仕様: docs/specs/2026-12-02-pwa.md
  */
 
+/**
+ * 宛先 URL。ブラウザが発行する宛先は必ず https（Web Push の決まり）なので、それ以外は受けない。
+ * 長さの上限は、実物（Chrome / Safari / Firefox で数百文字）に十分な余裕を持たせつつ、
+ * 誰でも叩ける入口に巨大な文字列を溜め込まれないようにするため。
+ */
+const endpointSchema = z.url({ protocol: /^https$/ }).max(2048);
+
+/** 端末側の鍵（base64url）。実物は p256dh が 87 文字・auth が 22 文字前後。 */
+const pushKeySchema = z
+  .string()
+  .min(1)
+  .max(512)
+  .regex(/^[A-Za-z0-9_-]+=*$/);
+
 /** ブラウザの `PushSubscription.toJSON()` の形をそのまま受ける。 */
 const subscribeBodySchema = z.object({
-  endpoint: z.url(),
+  endpoint: endpointSchema,
   keys: z.object({
-    p256dh: z.string().min(1),
-    auth: z.string().min(1),
+    p256dh: pushKeySchema,
+    auth: pushKeySchema,
   }),
 });
 
-const unsubscribeBodySchema = z.object({ endpoint: z.url() });
+const unsubscribeBodySchema = z.object({ endpoint: endpointSchema });
 
 /**
  * 入場している人（players の id）に対応する参加者の id を、使ってほしい順に返す。

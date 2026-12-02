@@ -51,7 +51,10 @@ function isHomeScreenApp(): boolean {
   return iosStandalone || (window.matchMedia?.('(display-mode: standalone)').matches ?? false);
 }
 
-/** サービスワーカーを登録し、この端末がいま受け取る設定になっているかを調べる。 */
+/**
+ * サービスワーカーを登録し、この端末がいま受け取る設定になっているかを調べる。
+ * 登録に失敗したら投げる（「対応していない」とは別。開き直せば直ることが多い）。
+ */
 async function readEnvironment(): Promise<PushEnvironment> {
   const hasPublicKey = readPublicKey() !== '';
   const canUsePush =
@@ -59,24 +62,12 @@ async function readEnvironment(): Promise<PushEnvironment> {
 
   let isSubscribed = false;
   if (hasPublicKey && canUsePush) {
-    try {
-      // 古い sw.js を HTTP キャッシュに残さない（更新が届かなくなるのを防ぐ）
-      const registration = await navigator.serviceWorker.register('/sw.js', {
-        scope: '/',
-        updateViaCache: 'none',
-      });
-      isSubscribed = (await registration.pushManager.getSubscription()) !== null;
-    } catch (error) {
-      console.error('[push] サービスワーカーを登録できませんでした', error);
-      return {
-        hasPublicKey,
-        isIos: isIosDevice(),
-        isHomeScreenApp: isHomeScreenApp(),
-        canUsePush: false,
-        permission: 'default',
-        isSubscribed: false,
-      };
-    }
+    // 古い sw.js を HTTP キャッシュに残さない（更新が届かなくなるのを防ぐ）
+    const registration = await navigator.serviceWorker.register('/sw.js', {
+      scope: '/',
+      updateViaCache: 'none',
+    });
+    isSubscribed = (await registration.pushManager.getSubscription()) !== null;
   }
 
   return {
@@ -103,9 +94,15 @@ export function PushOptIn() {
 
   useEffect(() => {
     let cancelled = false;
-    void readEnvironment().then((environment) => {
-      if (!cancelled) setState(decidePushOptInState(environment));
-    });
+    readEnvironment()
+      .then((environment) => {
+        if (!cancelled) setState(decidePushOptInState(environment));
+      })
+      .catch((caught: unknown) => {
+        console.error('[push] お知らせの準備に失敗しました', caught);
+        // ボタンは出さず（押しても先へ進めない）、理由だけ出す
+        if (!cancelled) setError('お知らせの準備に失敗しました。ページを開き直してください。');
+      });
     return () => {
       cancelled = true;
     };
@@ -118,7 +115,7 @@ export function PushOptIn() {
     try {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') {
-        // 「あとで」（default）でも、断られた扱いの案内を出して押し直させる
+        // 「あとで」（default）なら設定の案内は出さず、ボタンのまま残して押し直せるようにする
         setState(permission === 'denied' ? 'permission-denied' : 'ready');
         return;
       }
@@ -134,7 +131,8 @@ export function PushOptIn() {
       });
       if (!response.ok) {
         // 端末だけ受け取る設定になった状態を残さない（次に開いたとき「設定済み」と誤って出るため）
-        await browserSubscription.unsubscribe();
+        // 取り消しに失敗しても、入口が返した理由のほうを出す（下の catch で上書きさせない）
+        await browserSubscription.unsubscribe().catch(() => false);
         setError(await readErrorMessage(response, 'お知らせの設定を保存できませんでした。'));
         return;
       }

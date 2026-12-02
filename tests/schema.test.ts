@@ -687,3 +687,62 @@ describe('Realtime の配信対象', () => {
     expect(renamed).not.toMatch(/drop table/);
   });
 });
+
+describe('お知らせの宛先（push_subscriptions）', () => {
+  /** 同じ宛先が 2 行にならないこと、参加者が消えたら宛先も消えること */
+  const endpoints: string[] = [];
+  function newEndpoint() {
+    const endpoint = `https://push.example.test/${tag}-${endpoints.length}`;
+    endpoints.push(endpoint);
+    return endpoint;
+  }
+
+  afterAll(async () => {
+    if (endpoints.length > 0) {
+      await admin.from('push_subscriptions').delete().in('endpoint', endpoints);
+    }
+  });
+
+  test('同じ宛先は 2 行にならない', async () => {
+    const endpoint = newEndpoint();
+    const row = { endpoint, p256dh: 'k', auth: 'a', participant_id: ids.participantIds[0] };
+    expect((await admin.from('push_subscriptions').insert(row)).error).toBeNull();
+
+    const { error } = await admin.from('push_subscriptions').insert(row);
+    expect(error?.code).toBe('23505');
+  });
+
+  test('参加者が消えたら、その人の宛先も消える', async () => {
+    const playerId = await insertOne('players', {
+      player_number: numberBase + 70,
+      name: `${tag} 消える選手`,
+    });
+    const participantId = await insertOne('participants', {
+      competition_id: ids.competitionId,
+      player_id: playerId,
+      team_id: ids.teamAId,
+      division_id: ids.divisionId,
+    });
+    const endpoint = newEndpoint();
+    await admin
+      .from('push_subscriptions')
+      .insert({ endpoint, p256dh: 'k', auth: 'a', participant_id: participantId });
+
+    await admin.from('participants').delete().eq('id', participantId);
+
+    const { data } = await admin.from('push_subscriptions').select('id').eq('endpoint', endpoint);
+    expect(data).toEqual([]);
+  });
+
+  test('宛先は更新した時刻を持つ', async () => {
+    const endpoint = newEndpoint();
+    const { data, error } = await admin
+      .from('push_subscriptions')
+      .insert({ endpoint, p256dh: 'k', auth: 'a', participant_id: ids.participantIds[1] })
+      .select('created_at, updated_at')
+      .single();
+    expect(error).toBeNull();
+    expect(data!.created_at).toBeTruthy();
+    expect(data!.updated_at).toBeTruthy();
+  });
+});

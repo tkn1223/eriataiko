@@ -29,6 +29,11 @@ const serverSchema = z.object({
   // バックアップ先のスプレッドシート ID（URL の /d/ と /edit の間の文字列）。
   // 名前は Vercel に登録済みのものに合わせている（docs/backup.md）。
   BACKUP_SPREADSHEET_ID: z.string().default(''),
+
+  // お知らせ（Web Push）の秘密鍵（docs/push.md）。**送る仕組みはまだ無いので今は読まれない**が、
+  // 公開鍵（NEXT_PUBLIC_VAPID_PUBLIC_KEY）と組で作るので置き場所だけ用意してある。
+  // 未設定でもビルド・テストを通すため、空文字を既定にする。NEXT_PUBLIC_ を付けないこと。
+  VAPID_PRIVATE_KEY: z.string().default(''),
 });
 
 let cached: z.infer<typeof serverSchema> | null = null;
@@ -45,6 +50,7 @@ export function serverEnv() {
       GOOGLE_SERVICE_ACCOUNT_EMAIL: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL ?? '',
       GOOGLE_PRIVATE_KEY: process.env.GOOGLE_PRIVATE_KEY ?? '',
       BACKUP_SPREADSHEET_ID: process.env.BACKUP_SPREADSHEET_ID ?? '',
+      VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY ?? '',
     });
   }
   return cached;

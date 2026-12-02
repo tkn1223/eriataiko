@@ -323,6 +323,17 @@ describe('一番下のボタン', () => {
   });
 });
 
+describe('お知らせ（選手のときだけ。観戦者には myページ自体が出ない）', () => {
+  test('選手には、戻るボタンの前（一番下の近く）に「お知らせ」の部分が出る', () => {
+    renderPage([nextMatch, wonMatch]);
+
+    const section = screen.getByTestId('push-opt-in');
+    const back = screen.getByRole('button', { name: '‹ 名前を選ぶ画面に戻る' });
+    expect(within(section).getByRole('heading', { name: 'お知らせ' })).toBeInTheDocument();
+    expect(section.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe('出さないもの', () => {
   test('通算の「ゲーム」「得失点」と、旧来の「今大会の試合」は出ない', () => {
     renderPage([nextMatch, wonMatch]);

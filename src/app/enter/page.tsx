@@ -8,9 +8,12 @@ import { isMatchDayOpen } from '@/domain/release';
 import { isAdmin } from '@/server/admin-session';
 import { getSession, type Session } from '@/server/session';
 import { redirect } from 'next/navigation';
+import { pageMetadata } from '@/config/page-meta';
 
 // 入場状態（Cookie）を見るので常に動的レンダリング
 export const dynamic = 'force-dynamic';
+
+export const metadata = pageMetadata('enter');
 
 /** 入場画面。得点入力をする運営が「自分が誰か」を申告する。 */
 export default async function EnterPage() {

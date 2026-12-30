@@ -8,8 +8,11 @@ import { isMatchDayOpen } from '@/domain/release';
 import { checkPageAccess } from '@/server/page-access';
 import { CorrectMatchForm } from '@/ui/matches/correct-match-form';
 import { loadMatchesPage } from '@/usecases/load-matches-page';
+import { pageMetadata } from '@/config/page-meta';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata = pageMetadata('correct');
 
 /**
  * 直す画面（得点の訂正）。入場した選手だけが使える（観戦者には案内を出す。入口も断る）。

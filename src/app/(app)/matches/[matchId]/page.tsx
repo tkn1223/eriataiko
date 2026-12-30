@@ -7,9 +7,12 @@ import { isMatchDayOpen } from '@/domain/release';
 import { checkPageAccess } from '@/server/page-access';
 import { MatchDetail } from '@/ui/matches/match-detail';
 import { loadMatchesPage } from '@/usecases/load-matches-page';
+import { pageMetadata } from '@/config/page-meta';
 
 // 入場状態（Cookie）を見るので常に動的レンダリング（進行表の一覧と同じ）
 export const dynamic = 'force-dynamic';
+
+export const metadata = pageMetadata('match');
 
 /** `?corrected=<直したゲーム番号>`。訂正から戻ってきたときだけ付く。0 は点を直していない。 */
 function correctedOf(value: string | string[] | undefined): number | null {

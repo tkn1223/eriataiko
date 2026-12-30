@@ -6,9 +6,12 @@ import { ErrorBlock } from '@/ui/components/error-block';
 import { checkPageAccess } from '@/server/page-access';
 import { loadCourtsPage } from '@/usecases/load-courts-page';
 import { CourtsPage } from '@/ui/courts/courts-page';
+import { pageMetadata } from '@/config/page-meta';
 
 // 入場状態（Cookie）を見るので常に動的レンダリング（src/app/(app)/me/page.tsx と同じ）
 export const dynamic = 'force-dynamic';
+
+export const metadata = pageMetadata('courts');
 
 /**
  * 「大会が設定されていない」ときの案内。マイページ（`/me`）と同じ文言にそろえる

@@ -49,8 +49,11 @@ export function decideAccess(
   return 'open';
 }
 
-/** 名前を選んで（または観戦で）入場できるか。入場画面と入口（POST /api/session）が使う。 */
-export function canEnter(release: ReleaseState, isAdmin: boolean): boolean {
+/**
+ * 「当日の入場」に属するもの（入場・試合速報・点の入力）を使えるか。
+ * 進行表は「組み合わせ」だけで見られるので、その中の訂正と試合速報への入り口もこれで決める。
+ */
+export function isMatchDayOpen(release: ReleaseState, isAdmin: boolean): boolean {
   return isAdmin || release.entryReleased;
 }
 
@@ -58,7 +61,7 @@ export function canEnter(release: ReleaseState, isAdmin: boolean): boolean {
 export const MATCH_DAY_MENU: readonly MenuHref[] = ['/courts', '/matches', '/bracket', '/me'];
 
 export function menuHrefs(release: ReleaseState, isAdmin: boolean): readonly MenuHref[] {
-  if (isAdmin || release.entryReleased) return MATCH_DAY_MENU;
+  if (isMatchDayOpen(release, isAdmin)) return MATCH_DAY_MENU;
 
   const hrefs: MenuHref[] = [];
   if (release.participantsReleased) hrefs.push('/participants');

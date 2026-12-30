@@ -41,11 +41,12 @@ beforeEach(() => {
 });
 
 describe('管理者の暗証番号', () => {
-  test('正しい暗証番号は通る。前後の空白と濁点の表し方の違いは無視する', () => {
+  test('正しい暗証番号は通る。前後の空白・濁点の表し方・全角半角の違いは無視する', () => {
     expect(verifyAdminPasscode(PASSCODE)).toBe(true);
     expect(verifyAdminPasscode(`  ${PASSCODE}  `)).toBe(true);
     expect(PASSCODE.normalize('NFD')).not.toBe(PASSCODE);
     expect(verifyAdminPasscode(PASSCODE.normalize('NFD'))).toBe(true);
+    expect(verifyAdminPasscode('がんばれ２０２７')).toBe(true);
   });
 
   test('違う暗証番号・空文字は弾く', () => {

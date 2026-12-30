@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import { matchesLoadFailure } from '@/app/(app)/matches/load-failure';
 import { findCurrentCompetitionId } from '@/db/me';
 import { findMatchesBoardData } from '@/db/matches-board';
+import { isMatchDayOpen } from '@/domain/release';
 import { checkPageAccess } from '@/server/page-access';
 import { CorrectMatchForm } from '@/ui/matches/correct-match-form';
 import { loadMatchesPage } from '@/usecases/load-matches-page';
@@ -13,6 +14,7 @@ export const dynamic = 'force-dynamic';
 /**
  * 直す画面（得点の訂正）。入場した選手だけが使える（観戦者には案内を出す。入口も断る）。
  * 終わっていない試合は直せない（試合中の点は試合速報で直す）ので、詳しい画面へ戻す。
+ * 当日の入場が公開前のときも同じ（前の入場の Cookie が残る端末から点を直させない。管理者は開ける）。
  *
  * 画面に渡すのはこの試合だけ。直す前の値（「元は ◯」の元）を、開いた時点で固定するため、
  * 他の人の点の自動更新は受け取らない。
@@ -25,6 +27,10 @@ export default async function Page({ params }: PageProps<'/matches/[matchId]/cor
   if (access.kind !== 'open') return blockedScreen('matches', access);
 
   const { matchId } = await params;
+  if (access.release && !isMatchDayOpen(access.release, access.isAdmin)) {
+    redirect(`/matches/${matchId}`);
+  }
+
   const state = await loadMatchesPage(
     { findCurrentCompetitionId, findMatchesBoardData },
     access.session

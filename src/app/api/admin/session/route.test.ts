@@ -42,6 +42,13 @@ describe('POST / DELETE /api/admin/session', () => {
     expect(cookieJar.size).toBe(0);
   });
 
+  test('とても長い入力は、照合せずに 400 と日本語の理由', async () => {
+    const response = await login('あ'.repeat(201));
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toContain('長すぎます');
+    expect(cookieJar.size).toBe(0);
+  });
+
   test.each(['', '1234567'])(
     'ADMIN_PASSCODE が「%s」なら誰もログインできない（503）',
     async (set) => {

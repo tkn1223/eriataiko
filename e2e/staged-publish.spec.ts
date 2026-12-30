@@ -354,6 +354,8 @@ test('管理者の画面と参加者の当日の画面の違いは、上の帯�
   const read = async (path: string) => {
     await page.goto(path);
     await expect(nav(page).getByRole('link')).toHaveCount(4);
+    // 帯の副題は画面が動き出してから入る。待たずに読むと、片方だけ副題が無いまま比べて落ちる
+    await expect(page.locator('header p')).toBeVisible();
     return {
       header: await page.locator('header').innerText(),
       menu: await menuLabels(page),

@@ -108,6 +108,7 @@ function renderPage(
         standings={standings}
         koBracket={overrides.koBracket ?? { kind: 'ready', data: koData }}
         truncated={overrides.truncated ?? false}
+        participantCount={72}
       />
     </NavbarSubtitleSetterContext.Provider>
   );
@@ -167,6 +168,7 @@ describe('BracketPage', () => {
         standings={standings.map((row) => ({ ...row, isSelf: false }))}
         koBracket={{ kind: 'ready', data: koData }}
         truncated={false}
+        participantCount={72}
       />
     );
 
@@ -254,5 +256,13 @@ describe('BracketPage', () => {
       )
     ).toBeInTheDocument();
     expect(screen.queryByText('3位決定戦')).not.toBeInTheDocument();
+  });
+
+  test('一番上に「参加者一覧 ◯名 ›」があり、参加者一覧を開ける', () => {
+    const { container } = renderPage();
+
+    const link = screen.getByRole('link', { name: '参加者一覧 72名' });
+    expect(link).toHaveAttribute('href', '/participants');
+    expect(container.firstElementChild?.firstElementChild).toBe(link);
   });
 });

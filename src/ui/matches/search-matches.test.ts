@@ -105,3 +105,9 @@ describe('searchMatches', () => {
     expect(both.record).toEqual({ wins: 0, losses: 0 });
   });
 });
+
+describe('searchMatches の名前の比べ方', () => {
+  test('「はるき」と打つと「ハルキ」が出る。進行表の検索でも同じ', () => {
+    expect(searchMatches(board, 'はるき').live.map((m) => m.matchId)).toEqual(['live-1']);
+  });
+});

@@ -60,4 +60,12 @@ describe('BottomNav', () => {
       expect(link.querySelector('svg')).not.toBeNull();
     }
   });
+
+  test('参加者一覧（/participants）では「対戦表」が現在地。メニューは 4 つのまま', () => {
+    mockPathname.mockReturnValue('/participants');
+    render(<BottomNav />);
+
+    expect(screen.getByRole('link', { name: /対戦表/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getAllByRole('link')).toHaveLength(4);
+  });
 });

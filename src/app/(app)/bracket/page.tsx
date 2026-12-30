@@ -1,8 +1,10 @@
 import { findBracketData } from '@/db/bracket';
 import { findCurrentCompetition } from '@/db/competition';
+import { countListedParticipants } from '@/db/participants';
 import { getSession } from '@/server/session';
 import { loadBracketPage } from '@/usecases/load-bracket-page';
 import { BracketPage } from '@/ui/bracket/bracket-page';
+import { ParticipantsLink } from '@/ui/bracket/participants-link';
 import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
 import { ErrorBlock } from '@/ui/components/error-block';
 
@@ -35,7 +37,7 @@ const NO_LEAGUE_MESSAGE = '組み合わせが決まるまで、もうしばら�
  */
 export default async function Page() {
   const state = await loadBracketPage(
-    { findCurrentCompetition, findBracketData },
+    { findCurrentCompetition, findBracketData, countListedParticipants },
     await getSession()
   );
 
@@ -58,6 +60,8 @@ export default async function Page() {
   if (state.kind === 'no-league') {
     return (
       <div className="bg-paper min-h-dvh px-4 py-8">
+        {/* 名簿は組み合わせより先に決まるので、ここからも参加者一覧を開けるようにする */}
+        <ParticipantsLink count={state.participantCount} />
         <ErrorBlock heading={NO_LEAGUE_HEADING} message={NO_LEAGUE_MESSAGE} />
       </div>
     );
@@ -70,6 +74,7 @@ export default async function Page() {
       standings={state.view.standings}
       koBracket={state.view.koBracket}
       truncated={state.view.truncated}
+      participantCount={state.participantCount}
     />
   );
 }

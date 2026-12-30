@@ -26,7 +26,7 @@ export function PersonRow({
   ].filter((item) => item.text);
   const panelId = `participant-introduction-${person.id}`;
 
-  const rowClass = `px-1.5 py-[9px] text-[16px] leading-[24px] font-bold [overflow-wrap:anywhere] ${
+  const rowClass = `px-1.5 py-[9px] text-[20px] leading-[28px] font-black [overflow-wrap:anywhere] ${
     person.isHit ? 'bg-gold-soft text-gold-ink' : searching ? 'text-icon-muted' : ''
   }`;
   // 色だけに頼らず、当たった人は mark で分かるようにする

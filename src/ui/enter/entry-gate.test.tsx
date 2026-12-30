@@ -42,7 +42,6 @@ function renderGate(overrides: Partial<Parameters<typeof EntryGate>[0]> = {}) {
       entrants={entrants}
       teams={teams}
       divisions={divisions}
-      passcodeRequired={true}
       {...overrides}
     />
   );
@@ -176,38 +175,16 @@ describe('入場画面', () => {
     expect(screen.getByText('あなたのチームを選んでください')).toBeInTheDocument();
   });
 
-  test('名前を押すと合言葉の入力が出る', () => {
+  test('名前を押すだけで入場を送る（暗証番号などは聞かない）', () => {
     renderGate();
-    fireEvent.click(screen.getByRole('button', { name: /愛知南/ }));
-    fireEvent.click(screen.getByRole('button', { name: /さとう/ }));
-
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('当日配布された合言葉')).toBeInTheDocument();
-    // まだサーバーには送っていない（合言葉を入れてから）
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  test('合言葉の欄は伏せ字ではない（伏せ字だと日本語を打てない端末がある）', () => {
-    renderGate();
-    fireEvent.click(screen.getByRole('button', { name: /愛知南/ }));
-    fireEvent.click(screen.getByRole('button', { name: /さとう/ }));
-
-    const input = screen.getByPlaceholderText('当日配布された合言葉');
-    expect(input).toHaveAttribute('type', 'text');
-    expect(input).not.toHaveAttribute('autocomplete', 'one-time-code');
-  });
-
-  test('合言葉が設定されていないときは、名前を押すとそのまま入場を送る', () => {
-    renderGate({ passcodeRequired: false });
     fireEvent.click(screen.getByRole('button', { name: /愛知南/ }));
     fireEvent.click(screen.getByRole('button', { name: /さとう/ }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/session',
-      expect.objectContaining({
-        body: JSON.stringify({ as: 'player', playerId: 'p1', passcode: '' }),
-      })
+      expect.objectContaining({ body: JSON.stringify({ as: 'player', playerId: 'p1' }) })
     );
   });
 });
@@ -245,11 +222,11 @@ describe('チーム分けの無い大会', () => {
     expect(screen.queryByRole('button', { name: '← 戻る' })).not.toBeInTheDocument();
   });
 
-  test('名前を押せば今までどおり合言葉に進める', () => {
+  test('名前を押せば今までどおり入場を送る', () => {
     renderGate({ teams: [], entrants: soloEntrants });
     fireEvent.click(screen.getByRole('button', { name: /フジ親分/ }));
 
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   test('チームの表はあるのに誰も所属していない大会でも、チーム選びは出ない', () => {
@@ -267,7 +244,7 @@ describe('観戦者の入口', () => {
     expect(screen.getByRole('button', { name: VIEWER_BUTTON })).toBeInTheDocument();
   });
 
-  test('押すと合言葉を聞かれずに観戦として入る', () => {
+  test('押すとそのまま観戦として入る', () => {
     renderGate();
     fireEvent.click(screen.getByRole('button', { name: VIEWER_BUTTON }));
 
@@ -300,10 +277,6 @@ describe('入場したあと', () => {
     renderGate();
     fireEvent.click(screen.getByRole('button', { name: /愛知南/ }));
     fireEvent.click(screen.getByRole('button', { name: /さとう/ }));
-    fireEvent.change(screen.getByPlaceholderText('当日配布された合言葉'), {
-      target: { value: 'がんばれ2027' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: '入場する' }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith('/'));
     expect(screen.queryByText('入場中')).not.toBeInTheDocument();
@@ -317,15 +290,18 @@ describe('入場したあと', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/'));
   });
 
-  test('合言葉が違ったら、画面は移らない', async () => {
+  test('断られたら、画面は移らない', async () => {
     fetchMock.mockImplementationOnce(
-      async () => new Response(JSON.stringify({ error: '合言葉が違います。' }), { status: 401 })
+      async () =>
+        new Response(JSON.stringify({ error: 'その名前は見つかりませんでした。' }), { status: 404 })
     );
-    renderGate({ passcodeRequired: false });
+    renderGate();
     fireEvent.click(screen.getByRole('button', { name: /愛知南/ }));
     fireEvent.click(screen.getByRole('button', { name: /さとう/ }));
 
-    await waitFor(() => expect(screen.getByText('合言葉が違います。')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('その名前は見つかりませんでした。')).toBeInTheDocument()
+    );
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -348,7 +324,7 @@ describe('入り直しを預かり場所に知らせる', () => {
   test('名前で入り直せたら、始まりと、新しい入場者（参加者の id）を知らせる', async () => {
     const begin = vi.spyOn(appScoreSyncStore, 'beginEntrantChange');
     const end = vi.spyOn(appScoreSyncStore, 'endEntrantChange');
-    renderGate({ passcodeRequired: false });
+    renderGate();
     fireEvent.click(screen.getByRole('button', { name: /愛知南/ }));
     fireEvent.click(screen.getByRole('button', { name: /さとう/ }));
 
@@ -360,15 +336,18 @@ describe('入り直しを預かり場所に知らせる', () => {
     const end = vi.spyOn(appScoreSyncStore, 'endEntrantChange');
     const cancel = vi.spyOn(appScoreSyncStore, 'cancelEntrantChange');
     fetchMock.mockImplementationOnce(
-      async () => new Response(JSON.stringify({ error: '合言葉が違います。' }), { status: 401 })
+      async () =>
+        new Response(JSON.stringify({ error: 'その名前は見つかりませんでした。' }), { status: 404 })
     );
     fetchMock.mockImplementationOnce(async () => {
       throw new Error('network down');
     });
-    renderGate({ passcodeRequired: false });
+    renderGate();
     fireEvent.click(screen.getByRole('button', { name: /愛知南/ }));
     fireEvent.click(screen.getByRole('button', { name: /さとう/ }));
-    await waitFor(() => expect(screen.getByText('合言葉が違います。')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('その名前は見つかりませんでした。')).toBeInTheDocument()
+    );
     fireEvent.click(screen.getByRole('button', { name: /すずき/ }));
     await waitFor(() =>
       expect(screen.getByText(/ネットワークに繋がりませんでした/)).toBeInTheDocument()
@@ -396,7 +375,7 @@ describe('myページに埋め込んだとき（embedded）', () => {
   });
 
   test('入れたら /me へ移り、画面を読み直す', async () => {
-    renderGate({ embedded: true, afterEnterPath: '/me', passcodeRequired: false });
+    renderGate({ embedded: true, afterEnterPath: '/me' });
     fireEvent.click(screen.getByRole('button', { name: /愛知南/ }));
     fireEvent.click(screen.getByRole('button', { name: /さとう/ }));
 
@@ -411,5 +390,22 @@ describe('myページに埋め込んだとき（embedded）', () => {
     fireEvent.click(screen.getByRole('button', { name: VIEWER_BUTTON }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/'));
     expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe('画面の一番下', () => {
+  test('観戦の入口の文は「観戦の方はこちら（見るだけ）」', () => {
+    renderGate();
+
+    expect(
+      screen.getByRole('button', { name: '観戦の方はこちら（見るだけ）' })
+    ).toBeInTheDocument();
+  });
+
+  test('渡されたもの（管理者ログイン）を一番下に置く', () => {
+    renderGate({ footer: <button type="button">管理者ログイン</button> });
+
+    const buttons = screen.getAllByRole('button');
+    expect(buttons[buttons.length - 1]).toHaveTextContent('管理者ログイン');
   });
 });

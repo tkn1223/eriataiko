@@ -268,6 +268,49 @@ describe('大会データの表は anon から読めるが書けない', () => {
 });
 
 /**
+ * 公開の状態（competitions の 3 列）。書き換えられると、誰でも公開前の画面を開けるようになる。
+ * 「いまの大会」はほかのテストと共有しているので、専用の大会を作って試す。
+ */
+describe('公開の状態は anon から書き換えられない', () => {
+  let competitionId = '';
+
+  beforeAll(async () => {
+    const { data, error } = await admin
+      .from('competitions')
+      .insert({ name: 'rls-テスト用（公開の状態）', held_on: '2099-01-03' })
+      .select('id')
+      .single();
+    expect(error).toBeNull();
+    competitionId = data!.id;
+  });
+
+  afterAll(async () => {
+    if (competitionId) await admin.from('competitions').delete().eq('id', competitionId);
+  });
+
+  test.each(['participants_released', 'draw_released', 'entry_released'])(
+    '%s は書き換えられない',
+    async (column) => {
+      await anon
+        .from('competitions')
+        .update({ draw_released: true, [column]: true })
+        .eq('id', competitionId);
+
+      const { data } = await admin
+        .from('competitions')
+        .select('participants_released, draw_released, entry_released')
+        .eq('id', competitionId)
+        .single();
+      expect(data).toEqual({
+        participants_released: false,
+        draw_released: false,
+        entry_released: false,
+      });
+    }
+  );
+});
+
+/**
  * 試合の入力担当の列（matches.scorer_participant_id / scorer_claimed_at）。
  * 担当は全員の画面に映すので読めるが、書けるのは入口（Route Handler）だけ。
  * 書けてしまうと、誰でも他人を担当から外したり、自分を担当にして点を止められる。

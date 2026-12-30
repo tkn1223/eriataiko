@@ -1,6 +1,5 @@
 import 'server-only';
 
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { SignJWT, jwtVerify } from 'jose';
 import { serverEnv } from '@/config/env.server';
@@ -8,8 +7,8 @@ import { serverEnv } from '@/config/env.server';
 /**
  * 「入場」セッション。
  *
- * ID / パスワードは使わない。大会共通の合言葉を 1 回通したうえで
- * 一覧から自分を選ぶと、署名付き httpOnly Cookie が発行される。
+ * ID / パスワードは使わない。一覧から自分を選ぶと、署名付き httpOnly Cookie が発行される。
+ * 暗証番号を入れるのは管理者だけ（`src/server/admin-session.ts`）。
  * この Cookie はサーバーの秘密鍵で署名されているので、
  * ブラウザ側で中身を書き換えて別人になりすますことはできない。
  */
@@ -19,7 +18,7 @@ const COOKIE_NAME = 'eriataiko_session';
 const MAX_AGE_SECONDS = 60 * 60 * 16;
 
 /**
- * 名前を選んで入場した人。合言葉を 1 回通している。
+ * 名前を選んで入場した人。
  *
  * **この人は全員 得点を入力できる。** 入力できないのは観戦者だけで、
  * 観戦者は participants に行を持たない（docs/specs/2026-08-29-naming-review.md）。
@@ -33,11 +32,7 @@ export type PlayerSession = {
 };
 
 /**
- * 観戦者。**合言葉を聞かない。**
- *
- * 合言葉を設けたのは「まったくの他人にデータを見られたくない」ためだが、
- * 運営として困るのは**書き込まれること**だけ。見るだけの人に合言葉を配ると
- * 100 人に配る手間が戻ってくるので、見るだけなら素通しにすると決めた。
+ * 観戦者。見るだけの人。
  *
  * 誰かは名乗らないので、書き込みは一切できない（requirePlayer が弾く）。
  */
@@ -47,29 +42,6 @@ export type Session = PlayerSession | ViewerSession;
 
 function secretKey() {
   return new TextEncoder().encode(serverEnv().SESSION_SECRET);
-}
-
-/**
- * 合言葉の照合。
- *
- * 長さの差から中身が漏れないよう、ハッシュ化してから定数時間で比較する。
- *
- * **日本語の合言葉のために NFC で正規化している。** 「がんばれ」の「が」は
- * 1 文字として持つ形と「か」＋濁点の 2 文字で持つ形があり、見た目が同じでも
- * 別のバイト列になる。端末や入力方法によってどちらで届くかが変わるので、
- * 正規化しないと**正しい合言葉を入れたのに弾かれる**（実測で確認）。
- */
-export function verifyPasscode(input: string) {
-  const expected = serverEnv().TOURNAMENT_PASSCODE;
-  if (expected.length === 0) return true; // 合言葉なし運用
-  const a = createHash('sha256').update(normalize(input)).digest();
-  const b = createHash('sha256').update(normalize(expected)).digest();
-  return timingSafeEqual(a, b);
-}
-
-/** 前後の空白を落とし、文字の表し方を 1 通りに揃える */
-function normalize(value: string) {
-  return value.trim().normalize('NFC');
 }
 
 export async function createSession(session: Session) {
@@ -112,6 +84,8 @@ export async function getSession(): Promise<Session | null> {
     });
 
     if (payload.role === 'viewer') return { role: 'viewer' };
+    // 管理者の Cookie も同じ鍵で署名している。選手の Cookie として送られても通さない
+    if (payload.role !== undefined && payload.role !== 'player') return null;
 
     // role が入っていない古い Cookie も、中身がそろっていれば人として通す。
     // 観戦者を足す前に入場した端末を、当日いきなり締め出さないため。

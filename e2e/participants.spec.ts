@@ -94,11 +94,12 @@ test('対戦表の一番上から参加者一覧を開け、「‹ 対戦表」�
   await expect(page).toHaveURL(/\/bracket$/);
 });
 
-test('入場していなければ、ほかの画面と同じく入場画面へ送られる', async ({ page }) => {
+test('当日の入場を公開したあとも、参加者一覧は入場なしで見られる', async ({ page }) => {
   await page.context().clearCookies();
   await page.goto('/participants');
 
-  await expect(page).toHaveURL(/\/enter$/);
+  await expect(page).toHaveURL(/\/participants$/);
+  await expect(page.getByRole('heading', { level: 2, name: '愛知南' })).toBeVisible();
 });
 
 test('「はるき」と打つと「ハルキ」が出て、［すべて表示］で全員に戻る', async ({ page }) => {

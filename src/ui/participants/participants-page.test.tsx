@@ -180,4 +180,10 @@ describe('ParticipantsPage', () => {
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: '対戦表' })).toBeInTheDocument();
   });
+
+  test('戻る先が無い時期は「‹ 対戦表」を出さない', () => {
+    render(<ParticipantsPage view={view} showBackToBracket={false} />);
+
+    expect(screen.queryByRole('link', { name: '対戦表' })).not.toBeInTheDocument();
+  });
 });

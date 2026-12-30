@@ -26,4 +26,24 @@ describe('AppShell', () => {
     expect(bar.querySelector('svg')).not.toBeNull();
     expect(bar).toHaveTextContent(/^エリア対抗カップ 2027$/);
   });
+
+  test('管理者には、上の帯に［管理］（公開の設定への入口）が 1 つ出る', () => {
+    render(
+      <AppShell title="大会" isAdmin>
+        中身
+      </AppShell>
+    );
+
+    const link = screen.getByRole('link', { name: '管理' });
+    expect(link).toHaveAttribute('href', '/admin/releases');
+    expect(screen.getByRole('banner')).toContainElement(link);
+    expect(link).toHaveClass('min-h-11', 'min-w-12');
+    expect(link.querySelector('svg')).not.toBeNull();
+  });
+
+  test('ログインしていなければ［管理］は出ない', () => {
+    render(<AppShell title="大会">中身</AppShell>);
+
+    expect(screen.queryByRole('link', { name: '管理' })).not.toBeInTheDocument();
+  });
 });

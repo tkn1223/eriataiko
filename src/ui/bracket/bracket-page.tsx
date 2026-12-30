@@ -20,6 +20,8 @@ type Props = {
   truncated: boolean;
   /** 一番上の「参加者一覧 ◯名」。読めなかったら null。 */
   participantCount: number | null;
+  /** 参加者一覧が公開前なら、入口ごと出さない。 */
+  showParticipantsLink?: boolean;
 };
 
 /**
@@ -35,6 +37,7 @@ export function BracketPage({
   koBracket,
   truncated,
   participantCount,
+  showParticipantsLink = true,
 }: Props) {
   const [tab, setTab] = useState<Tab>('league');
   const [selectedCard, setSelectedCard] = useState<LeagueCard | null>(null);
@@ -45,7 +48,7 @@ export function BracketPage({
 
   return (
     <div className="mx-auto max-w-md px-3 pt-3 pb-4">
-      <ParticipantsLink count={participantCount} />
+      {showParticipantsLink && <ParticipantsLink count={participantCount} />}
 
       <BracketSubtitle
         finishedCount={leagueCards.filter((card) => card.status === 'done').length}

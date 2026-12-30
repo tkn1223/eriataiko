@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { isPasscodeRequired } from '@/config/env.server';
+import { findCurrentCompetition } from '@/db/competition';
 import { createSupabaseServerClient } from '@/db/server';
 import type { Entrant, EnterDivision, EnterTeam } from '@/ui/enter/entry-gate';
 
@@ -16,27 +16,18 @@ export type EntryOptions = {
   entrants: Entrant[];
   teams: EnterTeam[];
   divisions: EnterDivision[];
-  passcodeRequired: boolean;
 };
 
 export async function findEntryOptions(): Promise<EntryOptions> {
-  const passcodeRequired = isPasscodeRequired();
-
   // anon クライアントで読む = 観戦者にも同じものが見えることの確認になる。
   //
   // **大会はユーザーに選ばせない。** is_current が true の 1 件をここで決める。
   // 過去の大会にだけ出た人は一覧に出ない。
   const supabase = createSupabaseServerClient();
 
-  const { data: competition, error: competitionError } = await supabase
-    .from('competitions')
-    .select('id, name')
-    .eq('is_current', true)
-    .maybeSingle();
-  if (competitionError) throw new Error(competitionError.message);
-
+  const competition = await findCurrentCompetition();
   if (!competition) {
-    return { competitionName: null, entrants: [], teams: [], divisions: [], passcodeRequired };
+    return { competitionName: null, entrants: [], teams: [], divisions: [] };
   }
 
   const [entryResult, teamResult, divisionResult] = await Promise.all([
@@ -87,6 +78,5 @@ export async function findEntryOptions(): Promise<EntryOptions> {
     entrants,
     teams,
     divisions: divisionResult.data ?? [],
-    passcodeRequired,
   };
 }

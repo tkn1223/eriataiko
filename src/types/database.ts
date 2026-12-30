@@ -7,29 +7,38 @@ export type Database = {
         Row: {
           court_count: number | null;
           created_at: string;
+          draw_released: boolean;
+          entry_released: boolean;
           hall_id: string | null;
           held_on: string;
           id: string;
           is_current: boolean;
           name: string;
+          participants_released: boolean;
         };
         Insert: {
           court_count?: number | null;
           created_at?: string;
+          draw_released?: boolean;
+          entry_released?: boolean;
           hall_id?: string | null;
           held_on: string;
           id?: string;
           is_current?: boolean;
           name: string;
+          participants_released?: boolean;
         };
         Update: {
           court_count?: number | null;
           created_at?: string;
+          draw_released?: boolean;
+          entry_released?: boolean;
           hall_id?: string | null;
           held_on?: string;
           id?: string;
           is_current?: boolean;
           name?: string;
+          participants_released?: boolean;
         };
         Relationships: [
           {

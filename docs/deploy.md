@@ -166,10 +166,10 @@ Vercel の Project Settings > Environment Variables で、**Production と Previ
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon public キー |
 | `SUPABASE_SERVICE_ROLE_KEY` | service_role キー（**絶対に人に見せない**） |
 | `SESSION_SECRET` | 長いランダム文字列。`openssl rand -base64 32` で作る |
-| `TOURNAMENT_PASSCODE` | 参加者に配る合言葉 |
+| `ADMIN_PASSCODE` | 管理者の暗証番号。8 文字以上の推測できないもの（空や短いと誰もログインできない） |
 
-**Production と Preview で `SESSION_SECRET` と `TOURNAMENT_PASSCODE` は別の値にしてください。**
-確認用の合言葉が漏れても本番に入られないようにするためです。
+**Production と Preview で `SESSION_SECRET` と `ADMIN_PASSCODE` は別の値にしてください。**
+確認用の暗証番号が漏れても本番の管理者になれないようにするためです。
 
 環境変数は GitHub ではなく Vercel に置きます。公開リポジトリなので、GitHub 側には
 デプロイに必要な最小限（次の 3 つ）しか置きません。
@@ -202,7 +202,7 @@ vercel env rm  NEXT_PUBLIC_SUPABASE_ANON_KEY production
 vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production --no-sensitive
 ```
 
-**それ以外の値（`SUPABASE_SERVICE_ROLE_KEY` / `SESSION_SECRET` / `TOURNAMENT_PASSCODE` /
+**それ以外の値（`SUPABASE_SERVICE_ROLE_KEY` / `SESSION_SECRET` / `ADMIN_PASSCODE` /
 バックアップ用の 4 つ）は秘匿のままでよいです。** これらはビルドではなく、
 アプリが動いているサーバーに実行時に渡される値なので、`vercel pull` で取り出せなくても困りません。
 

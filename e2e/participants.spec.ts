@@ -21,6 +21,8 @@ const LONG_PEOPLE = [
   { number: 899917, name: 'ハルキ' },
 ];
 
+const LONG_LEVEL_COMMENT = `週 1 回\nhttps://example.com/${'abcdefghij'.repeat(12)}\n${'長い文。'.repeat(40)}`;
+
 async function deleteLongPeople() {
   const { error } = await admin
     .from('players')
@@ -40,7 +42,10 @@ test.beforeAll(async () => {
     .select('id');
   if (players.error) throw new Error(players.error.message);
   const { error } = await admin.from('participants').insert(
-    players.data.map((player) => ({
+    players.data.map((player, index) => ({
+      // 自己紹介は 1 人目だけに付ける（長い文・区切りの無い英字・タグ・改行を混ぜる）
+      level_comment: index === 0 ? LONG_LEVEL_COMMENT : null,
+      enthusiasm: index === 0 ? '<b>全力</b>で楽しみます 🏸' : null,
       competition_id: COMPETITION_ID,
       player_id: player.id,
       team_id: TEAM_AINAN_ID,
@@ -115,12 +120,33 @@ test('「はるき」と打つと「ハルキ」が出て、［すべて表示�
   await expect(people).toHaveCount(all);
 });
 
+test('名前を押すと「レベル感」と「意気込み」が開き、もう一度押すと閉じる', async ({ page }) => {
+  await page.goto('/participants');
+  const row = page.getByRole('button', { name: LONG_PEOPLE[0].name });
+  const enthusiasm = page.getByText('<b>全力</b>で楽しみます 🏸');
+
+  await expect(enthusiasm).toBeHidden();
+  await row.click();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  await expect(enthusiasm).toBeVisible();
+  // 欄の中の改行は、画面でも改行になる
+  await expect(page.getByText('週 1 回')).toHaveCSS('white-space', 'pre-line');
+
+  await row.click();
+  await expect(enthusiasm).toBeHidden();
+  await expect(page.getByRole('button', { name: LONG_PEOPLE[2].name })).toHaveCount(0);
+});
+
 for (const width of [375, 390]) {
   test(`幅 ${width}px で、長い名前があっても横にはみ出さず文字も切れない`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
 
     await page.goto('/participants');
     await expect(page.getByText(LONG_PEOPLE[1].name)).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    // 長い自己紹介を開いても、はみ出さない
+    await page.getByRole('button', { name: LONG_PEOPLE[0].name }).click();
     await expectNoHorizontalOverflow(page);
 
     // 1 人 1 行で、省略せず折り返している

@@ -438,3 +438,64 @@ describe('お知らせの宛先（push_subscriptions）は anon から読めず�
     expect(data).toHaveLength(1);
   });
 });
+
+/**
+ * 参加者の自己紹介と、名簿に書いた順（participants の列）。
+ * 一覧に出すので読めるが、書けるのは取り込みだけ。
+ * 仕様: docs/specs/2026-12-30-staged-publish.md（PR 3）
+ */
+describe('参加者の自己紹介の列は anon から読めるが書けない', () => {
+  const PLAYER_NUMBER = 700002;
+  let participantId = '';
+  const original = { roster_order: 1, level_comment: '元のレベル感', enthusiasm: '元の意気込み' };
+
+  async function cleanup() {
+    await admin.from('competitions').delete().eq('name', 'rls-テスト用（自己紹介）');
+    await admin.from('players').delete().eq('player_number', PLAYER_NUMBER);
+  }
+
+  beforeAll(async () => {
+    await cleanup();
+    const competition = await admin
+      .from('competitions')
+      .insert({ name: 'rls-テスト用（自己紹介）', held_on: '2099-01-03' })
+      .select('id')
+      .single();
+    const player = await admin
+      .from('players')
+      .insert({ player_number: PLAYER_NUMBER, name: 'rls-テスト用（自己紹介）' })
+      .select('id')
+      .single();
+    const participant = await admin
+      .from('participants')
+      .insert({ competition_id: competition.data!.id, player_id: player.data!.id, ...original })
+      .select('id')
+      .single();
+    expect(participant.error).toBeNull();
+    participantId = participant.data!.id;
+  });
+
+  afterAll(cleanup);
+
+  test('anon の鍵で自己紹介文を読めるが、書き換えられない', async () => {
+    const columns = 'roster_order, level_comment, enthusiasm';
+    const readByAnon = await anon
+      .from('participants')
+      .select(columns)
+      .eq('id', participantId)
+      .single();
+    expect(readByAnon.data).toEqual(original);
+
+    await anon
+      .from('participants')
+      .update({ roster_order: 9, level_comment: '書き換えた', enthusiasm: '書き換えた' })
+      .eq('id', participantId);
+
+    const { data } = await admin
+      .from('participants')
+      .select(columns)
+      .eq('id', participantId)
+      .single();
+    expect(data).toEqual(original);
+  });
+});

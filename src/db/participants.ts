@@ -17,7 +17,9 @@ export async function findParticipantsData(competitionId: string): Promise<Parti
   const [participants, teams, divisions] = await Promise.all([
     supabase
       .from('participants')
-      .select('id, team_id, division_id, players!inner(player_number, name)')
+      .select(
+        'id, team_id, division_id, roster_order, level_comment, enthusiasm, players!inner(player_number, name)'
+      )
       .eq('competition_id', competitionId)
       .limit(MAX_PARTICIPANTS),
     supabase
@@ -45,6 +47,9 @@ export async function findParticipantsData(competitionId: string): Promise<Parti
       playerNumber: row.players.player_number,
       teamId: row.team_id,
       divisionId: row.division_id,
+      rosterOrder: row.roster_order,
+      levelComment: row.level_comment,
+      enthusiasm: row.enthusiasm,
     })),
     teams: (teams.data ?? []).map((row) => ({
       id: row.id,

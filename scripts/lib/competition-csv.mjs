@@ -2,6 +2,7 @@
 //
 // **DB も画面も触らない純粋な処理。** 書き込みは import-competition-db.mjs。
 // 仕様: docs/specs/2026-10-11-csv-import.md
+// 自己紹介の列と選手だけの取り込み: docs/specs/2026-12-30-staged-publish.md（PR 3）
 //
 // 方針:
 //   - 問題は 1 件目で止めず、全部集めて「ファイル名 + 行番号」つきの日本語で返す
@@ -20,7 +21,7 @@ const MAX_TEAM_NUMBER = 4;
 const FORMAT_BY_LABEL = /** @type {const} */ ({ リーグ: 'league', トーナメント: 'knockout' });
 
 /**
- * @typedef {{ line: number, cells: string[] }} CsvRow
+ * @typedef {{ line: number, sheetRow: number, cells: string[] }} CsvRow
  * @typedef {{ rows: CsvRow[], unclosedQuoteLine: number | null }} ParsedCsv
  */
 
@@ -28,6 +29,7 @@ const FORMAT_BY_LABEL = /** @type {const} */ ({ リーグ: 'league', トーナ�
  * CSV を読む。引用符・引用符の中の改行・"" のエスケープ・先頭の BOM・CRLF に対応。
  * Google スプレッドシートや Excel が出す CSV はこれで足りる。
  * line は物理的な行番号（1 始まり）。引用符の中の改行も数えるので、エディタの行番号と合う。
+ * sheetRow は欄の中の改行を数えない行番号。スプレッドシートの左端の番号と合う。
  * @param {string} text
  * @returns {ParsedCsv}
  */
@@ -42,6 +44,7 @@ export function parseCsv(text) {
   let quoteOpenedLine = 0;
   let line = 1;
   let recordLine = 1;
+  let sheetRow = 1;
 
   const endCell = () => {
     cells.push(cell.trim());
@@ -50,8 +53,9 @@ export function parseCsv(text) {
   const endRecord = () => {
     endCell();
     // 空行（全部の欄が空）は読み飛ばす。末尾の改行で空の行ができるため
-    if (cells.some((value) => value !== '')) rows.push({ line: recordLine, cells });
+    if (cells.some((value) => value !== '')) rows.push({ line: recordLine, sheetRow, cells });
     cells = [];
+    sheetRow++;
   };
 
   for (let i = 0; i < source.length; i++) {
@@ -65,7 +69,8 @@ export function parseCsv(text) {
           inQuotes = false;
         }
       } else {
-        if (char === '\n') line++;
+        // CRLF は 1 つの改行として数える
+        if (char === '\n' || (char === '\r' && source[i + 1] !== '\n')) line++;
         cell += char;
       }
       continue;
@@ -112,7 +117,15 @@ function isRealDate(value) {
  *   divisions: { name: string, sortOrder: number }[],
  *   stages: { name: string, format: 'league' | 'knockout', sortOrder: number }[],
  *   matchSettings: { stage: string, division: string, maxGameCount: number }[],
- *   players: { playerNumber: number, name: string, team: string | null, division: string | null }[],
+ *   players: {
+ *     playerNumber: number,
+ *     name: string,
+ *     team: string | null,
+ *     division: string | null,
+ *     rosterOrder: number,
+ *     levelComment: string | null,
+ *     enthusiasm: string | null,
+ *   }[],
  *   matchups: PlanMatchup[],
  *   emptySlots: { stage: string, roundName: string, side: 'a' | 'b', label: string }[],
  * }} CompetitionPlan
@@ -149,14 +162,27 @@ export function buildCompetitionPlan({ competitionCsv, playersCsv, matchesCsv })
   const problems = [];
   /** @param {string} file @param {number | null} line @param {string} message */
   const report = (file, line, message) =>
-    problems.push(line ? `${file} ${line}行目: ${message}` : `${file}: ${message}`);
+    problems.push(line ? `${file} ${lineLabel(file, line)}: ${message}` : `${file}: ${message}`);
+
+  /** @type {Map<string, number>} 「ファイル:行番号」→ スプレッドシートの行番号（ずれている行だけ） */
+  const shiftedSheetRow = new Map();
+  /**
+   * 何行にもわたる自己紹介があると、CSV の行番号は表の左端の番号より大きくなる。
+   * 表で直す人が別の行を見てしまわないよう、ずれているときは両方出す。
+   * @param {string} file @param {number} line
+   */
+  const lineLabel = (file, line) => {
+    const sheetRow = shiftedSheetRow.get(`${file}:${line}`);
+    return sheetRow ? `${line}行目（スプレッドシートでは ${sheetRow}行目）` : `${line}行目`;
+  };
 
   /**
    * 見出しの行を読んで、必須の列が揃っているか確かめる。列の順番は問わない。
    * @param {string} file @param {string} text @param {string[]} required
+   * @param {string} [noRowsMessage] 見出しだけでは困る表のとき、その理由
    * @returns {{ line: number, get: (name: string) => string }[]}
    */
-  const readTable = (file, text, required) => {
+  const readTable = (file, text, required, noRowsMessage) => {
     const parsed = parseCsv(text);
     if (parsed.unclosedQuoteLine) {
       report(file, parsed.unclosedQuoteLine, '引用符（"）が閉じていません');
@@ -172,11 +198,18 @@ export function buildCompetitionPlan({ competitionCsv, playersCsv, matchesCsv })
       report(file, header.line, `必須の列「${missing.join('」「')}」がありません`);
       return [];
     }
+    if (body.length === 0 && noRowsMessage) report(file, null, noRowsMessage);
+    for (const row of body) {
+      if (row.sheetRow !== row.line) shiftedSheetRow.set(`${file}:${row.line}`, row.sheetRow);
+    }
     return body.map((row) => ({
       line: row.line,
       get: (name) => row.cells[header.cells.indexOf(name)] ?? '',
     }));
   };
+
+  /** 何行にもわたる欄。改行は LF にそろえ、空なら null にする。 @param {string} value */
+  const toFreeText = (value) => value.replace(/\r\n?/g, '\n') || null;
 
   // ---------------- 大会.csv ----------------
   const competitionRows = readTable(FILE_COMPETITION, competitionCsv, ['種類', '名前', '値']);
@@ -405,7 +438,13 @@ export function buildCompetitionPlan({ competitionCsv, playersCsv, matchesCsv })
   }
 
   // ---------------- 選手.csv ----------------
-  const playerRows = readTable(FILE_PLAYERS, playersCsv, ['選手番号', '名前', 'チーム', '部']);
+  // 選手が 0 人のまま入れ直すと、前に入れた名簿が全部消える。試合が 0 件でもよくなったので、ここで止める
+  const playerRows = readTable(
+    FILE_PLAYERS,
+    playersCsv,
+    ['選手番号', '名前', 'チーム', '部'],
+    '選手の行がありません'
+  );
   /** @type {Map<number, { line: number, name: string, team: string | null, division: string | null }>} */
   const playerByNumber = new Map();
   /** @type {CompetitionPlan['players']} */
@@ -424,7 +463,7 @@ export function buildCompetitionPlan({ competitionCsv, playersCsv, matchesCsv })
       report(
         FILE_PLAYERS,
         row.line,
-        `選手番号 ${playerNumber} が ${playerByNumber.get(playerNumber)?.line}行目と重なっています`
+        `選手番号 ${playerNumber} が ${lineLabel(FILE_PLAYERS, playerByNumber.get(playerNumber)?.line ?? 0)}と重なっています`
       );
       ok = false;
     }
@@ -443,7 +482,17 @@ export function buildCompetitionPlan({ competitionCsv, playersCsv, matchesCsv })
     if (!ok || playerNumber === null) continue;
     const entry = { line: row.line, name, team: team || null, division: division || null };
     playerByNumber.set(playerNumber, entry);
-    players.push({ playerNumber, name, team: entry.team, division: entry.division });
+    players.push({
+      playerNumber,
+      name,
+      team: entry.team,
+      division: entry.division,
+      // 名前の読みは機械では分からないので、名簿に書いた順をそのまま一覧の並びにする
+      rosterOrder: players.length + 1,
+      // この 2 列は無くてもよい（必須の列に入れない）。無い列は空として読める
+      levelComment: toFreeText(row.get('レベル感')),
+      enthusiasm: toFreeText(row.get('意気込み')),
+    });
   }
 
   // ---------------- 試合.csv ----------------
@@ -462,9 +511,8 @@ export function buildCompetitionPlan({ competitionCsv, playersCsv, matchesCsv })
     'B1',
     'B2',
   ]);
-  if (matchRows.length === 0 && problems.every((p) => !p.startsWith(FILE_MATCHES))) {
-    report(FILE_MATCHES, null, '試合の行がありません');
-  }
+  // 見出しだけなら「選手だけの取り込み」。組み合わせが決まる前に名簿を出すため
+  const playersOnly = matchRows.length === 0;
 
   const courtCount = courtCounts[0]?.courtCount ?? null;
   /** @type {Map<string, PlanMatchup & { line: number, rawA: string, rawB: string, matchOrders: Map<number, number> }>} */
@@ -689,7 +737,7 @@ export function buildCompetitionPlan({ competitionCsv, playersCsv, matchesCsv })
           pairs.set(key, m);
         }
       }
-    } else if (stage.format === 'knockout') {
+    } else if (stage.format === 'knockout' && !playersOnly) {
       // 画面は「並び順の 1・2 番目が準決勝、3 番目が決勝、4 番目が 3位決定戦」で決める
       if (inStage.length !== KNOCKOUT_MATCHUP_COUNT) {
         report(
@@ -767,5 +815,6 @@ export function summarizePlan(plan) {
     );
   }
   lines.push(`試合の合計: ${matchCount}`);
+  if (matchCount === 0) lines.push('試合は 0 件です。選手だけを取り込みます');
   return lines;
 }

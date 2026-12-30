@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { buildCompetitionPlan, parseCsv } from '../scripts/lib/competition-csv.mjs';
+import { buildCompetitionPlan, parseCsv, summarizePlan } from '../scripts/lib/competition-csv.mjs';
 
 /**
  * CSV 取り込みの「読む・検査する・組み立てる」部分（DB を触らない）。
@@ -43,6 +43,16 @@ describe('CSV の読み取り', () => {
   test('行番号は物理的な行（引用符の中の改行も数える）。空行は飛ばす', () => {
     const { rows } = parseCsv('a\n\n"x\ny"\nz\n');
     expect(rows.map((row) => row.line)).toEqual([1, 3, 5]);
+  });
+
+  test('スプレッドシートの行番号も持つ（欄の中の改行は数えず、空行は数える）', () => {
+    const { rows } = parseCsv('a\n\n"x\ny"\nz\n');
+    expect(rows.map((row) => row.sheetRow)).toEqual([1, 3, 4]);
+  });
+
+  test('欄の中の改行が CR だけでも、行番号がずれない', () => {
+    const { rows } = parseCsv('a\n"x\ry"\nz\n');
+    expect(rows.map((row) => row.line)).toEqual([1, 2, 4]);
   });
 
   test('閉じていない引用符を知らせる', () => {
@@ -189,8 +199,8 @@ describe('検査: 選手.csv', () => {
       playersCsv: (t) => appendLine('5001,ダブり,あおぞら,1部')(appendLine('abc,ばつ,,')(t)),
     });
     const text = problems.join('\n');
-    expect(text).toMatch(/選手\.csv 27行目.*整数/);
-    expect(text).toMatch(/選手\.csv 28行目.*5001.*重なって/);
+    expect(text).toMatch(/選手\.csv 28行目.*整数/);
+    expect(text).toMatch(/選手\.csv 29行目.*5001.*重なって/);
   });
 
   test('知らないチーム・部', () => {
@@ -198,13 +208,13 @@ describe('検査: 選手.csv', () => {
       playersCsv: appendLine('5100,たろう,まぼろし,ひみつ部'),
     });
     const text = problems.join('\n');
-    expect(text).toMatch(/選手\.csv 27行目.*チーム「まぼろし」/);
-    expect(text).toMatch(/選手\.csv 27行目.*部「ひみつ部」/);
+    expect(text).toMatch(/選手\.csv 28行目.*チーム「まぼろし」/);
+    expect(text).toMatch(/選手\.csv 28行目.*部「ひみつ部」/);
   });
 
   test('名前が空', () => {
     const { problems } = check({ playersCsv: appendLine('5100,,,') });
-    expect(problems.join('\n')).toMatch(/選手\.csv 27行目.*名前/);
+    expect(problems.join('\n')).toMatch(/選手\.csv 28行目.*名前/);
   });
 });
 
@@ -338,5 +348,80 @@ describe('検査: 試合.csv', () => {
     });
     expect(plan).toBeNull();
     expect(problems.filter((p) => p.includes('選手.csv にありません')).length).toBe(2);
+  });
+});
+
+/** 仕様: docs/specs/2026-12-30-staged-publish.md（PR 3） */
+describe('選手だけの取り込みと自己紹介の列', () => {
+  const playersCsv = (body: string) => () => `選手番号,名前,チーム,部,レベル感,意気込み\n${body}`;
+  const headerOnly = (text: string) => text.split('\n')[0] + '\n';
+
+  test('「レベル感」「意気込み」の列が無い選手.csv も取り込める', () => {
+    const { problems, plan } = check({
+      playersCsv: (text) =>
+        parseCsv(text)
+          .rows.map((row) => row.cells.slice(0, 4).join(','))
+          .join('\n'),
+    });
+    expect(problems).toEqual([]);
+    expect(plan!.players[0]).toMatchObject({ levelComment: null, enthusiasm: null });
+  });
+
+  test('欄の中の改行は、そのまま読める（CRLF も改行 1 つになる）', () => {
+    const { plan } = check({
+      matchesCsv: headerOnly,
+      playersCsv: playersCsv('1,あ,,1部,"1行目\r\n2行目, ""かぎ""","<b>がんばる</b> 🏸"\n'),
+    });
+    expect(plan!.players[0]).toMatchObject({
+      levelComment: '1行目\n2行目, "かぎ"',
+      enthusiasm: '<b>がんばる</b> 🏸',
+    });
+  });
+
+  test('並びが選手.csv に書いた順になる（番号順ではない）: 書いた順を持つ', () => {
+    const { plan } = check({
+      matchesCsv: headerOnly,
+      playersCsv: playersCsv('30,あ,あおぞら,,,\n10,い,あおぞら,,,\n20,う,もみじ,,,\n'),
+    });
+    expect(plan!.players.map((p) => [p.playerNumber, p.rosterOrder])).toEqual([
+      [30, 1],
+      [10, 2],
+      [20, 3],
+    ]);
+  });
+
+  test('試合.csv が見出しだけでも、選手・チーム・部が取り込まれる', () => {
+    const { problems, plan } = check({ matchesCsv: headerOnly });
+    expect(problems).toEqual([]);
+    expect(plan!.players).toHaveLength(25);
+    expect(plan!.teams).toHaveLength(4);
+    expect(plan!.divisions).toHaveLength(3);
+    expect(plan!.matchups).toEqual([]);
+    expect(summarizePlan(plan!)).toContain('試合は 0 件です。選手だけを取り込みます');
+  });
+
+  test('試合があるときは「選手だけを取り込みます」と出さない', () => {
+    expect(summarizePlan(check({}).plan!).join('\n')).not.toContain('選手だけ');
+  });
+
+  test('選手.csv も見出しだけなら止める（入れ直しで名簿が全部消えるため）', () => {
+    const { problems, plan } = check({ playersCsv: headerOnly, matchesCsv: headerOnly });
+    expect(problems).toEqual(['選手.csv: 選手の行がありません']);
+    expect(plan).toBeNull();
+  });
+
+  test('欄の中の改行で行番号がずれるときは、表の行番号も出す', () => {
+    const { problems } = check({
+      matchesCsv: headerOnly,
+      playersCsv: playersCsv('1,あ,,1部,"1\n2\n3",\n2,い,,1部,,\n2,う,,1部,,\n'),
+    });
+    expect(problems).toEqual([
+      '選手.csv 6行目（スプレッドシートでは 4行目）: 選手番号 2 が 5行目（スプレッドシートでは 3行目）と重なっています',
+    ]);
+  });
+
+  test('試合.csv が空っぽ（見出しも無い）なら、今までどおり止める', () => {
+    const { problems } = check({ matchesCsv: () => '' });
+    expect(problems.join('\n')).toContain('試合.csv: 中身が空です');
   });
 });

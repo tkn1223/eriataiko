@@ -7,6 +7,7 @@
 // 方針は「丸ごと入れ直し」:
 //   - 同じ「大会名＋日付」の大会があれば、その行は残す（「いまの大会」の印を保つため）
 //   - 点が 1 つでも入っている／始まった試合がある大会は、何も変えずに止める
+//   - 試合が入っている大会に、試合 0 件（選手だけ）で入れ直すのも止める
 //   - 止まらなければ、部・チーム・参加・段（その下の対戦・試合・出場者・ゲーム数設定）を消して入れ直す
 // 途中で失敗しても、もう一度実行すれば同じ結果になる（消してから入れるため）。
 import { createClient } from '@supabase/supabase-js';
@@ -67,10 +68,10 @@ async function insertAll(db, table, rows) {
 
 /**
  * その大会に「入れ直してはいけない理由」があるか調べる（読むだけ）。
- * @param {Db} db @param {string} competitionId
+ * @param {Db} db @param {string} competitionId @param {CompetitionPlan} plan
  * @returns {Promise<string | null>} 止める理由。入れ直してよければ null
  */
-async function blockedReason(db, competitionId) {
+async function blockedReason(db, competitionId, plan) {
   // 孫・ひ孫の表は、親をたどる絞り込み（!inner）で 1 回の問い合わせにする
   const scores = await db
     .from('game_scores')
@@ -92,6 +93,16 @@ async function blockedReason(db, competitionId) {
   if ((started.count ?? 0) > 0) {
     return `この大会にはもう始まった試合があります（${started.count} 試合）。始まった大会は入れ直せないので、何も書き換えずに止めました。`;
   }
+  if (plan.matchups.length === 0) {
+    const existing = await db
+      .from('matches')
+      .select('id, matchups!inner(stages!inner(competition_id))', { count: 'exact', head: true })
+      .eq('matchups.stages.competition_id', competitionId);
+    if (existing.error) throw new Error(`試合の数の確認: ${existing.error.message}`);
+    if ((existing.count ?? 0) > 0) {
+      return `この大会にはもう試合が入っています（${existing.count} 試合）。試合が 0 件の 試合.csv で入れ直すと組み合わせが消えるので、何も書き換えずに止めました。3 枚そろえて取り込んでください。`;
+    }
+  }
   return null;
 }
 
@@ -101,6 +112,18 @@ async function blockedReason(db, competitionId) {
  * @returns {Promise<{ existingId: string | null, blockedReason: string | null }>}
  */
 export async function checkImportable(db, plan) {
+  // 表の列を足す前（db:push の前）に入れ直すと、消したあとの追加で失敗して名簿が空のまま残る。
+  // 何かを消す前に確かめる
+  const columns = await db
+    .from('participants')
+    .select('roster_order, level_comment, enthusiasm')
+    .limit(1);
+  if (columns.error) {
+    throw new ImportBlockedError(
+      `参加者の表を確かめられませんでした（${columns.error.message}）。何も書き換えずに止めました。先に npm run db:push で表の変更を反映したか確かめてください。`
+    );
+  }
+
   const found = must(
     await db.from('competitions').select('id').eq('held_on', plan.competition.heldOn).limit(5),
     '大会の検索'
@@ -113,7 +136,7 @@ export async function checkImportable(db, plan) {
   const existingId = found[0]?.id ?? null;
   return {
     existingId,
-    blockedReason: existingId ? await blockedReason(db, existingId) : null,
+    blockedReason: existingId ? await blockedReason(db, existingId, plan) : null,
   };
 }
 
@@ -266,6 +289,9 @@ export async function importCompetition(db, plan) {
       player_id: playerIdByNumber.get(p.playerNumber),
       team_id: p.team ? teamId(p.team) : null,
       division_id: p.division ? divisionId(p.division) : null,
+      roster_order: p.rosterOrder,
+      level_comment: p.levelComment,
+      enthusiasm: p.enthusiasm,
     }))
   );
   /** @type {Map<number, string>} */

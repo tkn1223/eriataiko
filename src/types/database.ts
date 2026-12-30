@@ -358,24 +358,33 @@ export type Database = {
           competition_id: string;
           created_at: string;
           division_id: string | null;
+          enthusiasm: string | null;
           id: string;
+          level_comment: string | null;
           player_id: string;
+          roster_order: number | null;
           team_id: string | null;
         };
         Insert: {
           competition_id: string;
           created_at?: string;
           division_id?: string | null;
+          enthusiasm?: string | null;
           id?: string;
+          level_comment?: string | null;
           player_id: string;
+          roster_order?: number | null;
           team_id?: string | null;
         };
         Update: {
           competition_id?: string;
           created_at?: string;
           division_id?: string | null;
+          enthusiasm?: string | null;
           id?: string;
+          level_comment?: string | null;
           player_id?: string;
+          roster_order?: number | null;
           team_id?: string | null;
         };
         Relationships: [

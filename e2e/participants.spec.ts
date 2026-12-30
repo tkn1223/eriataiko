@@ -174,14 +174,14 @@ for (const width of [375, 390]) {
   });
 }
 
-test('名前は 20px・極太で出る（遠目でも読める大きさ）', async ({ page }) => {
+test('名前は 20px・太字で出る（遠目でも読める大きさ。極太は太すぎた）', async ({ page }) => {
   await page.goto('/participants');
   // 自己紹介が無い人（行そのものが名前）と、ある人（押せるボタンが名前）の両方
   const plain = page.getByTestId('participant').filter({ hasText: LONG_PEOPLE[1].name });
   const withIntroduction = page.getByRole('button', { name: LONG_PEOPLE[0].name });
   for (const name of [plain, withIntroduction]) {
     await expect(name).toHaveCSS('font-size', '20px');
-    await expect(name).toHaveCSS('font-weight', '900');
+    await expect(name).toHaveCSS('font-weight', '700');
   }
 });
 

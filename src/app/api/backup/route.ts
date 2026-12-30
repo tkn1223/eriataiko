@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   }
 }
 
-/** 秘密のヘッダーが無い・違う場合は 401。長さの差から中身が漏れないよう定数時間で比較する（src/server/session.ts の verifyPasscode と同じ考え方）。 */
+/** 秘密のヘッダーが無い・違う場合は 401。長さの差から中身が漏れないよう定数時間で比較する（src/server/admin-session.ts の verifyAdminPasscode と同じ考え方）。 */
 function requireBackupSecret(request: Request) {
   const provided = request.headers.get(BACKUP_SECRET_HEADER) ?? '';
   const expected = serverEnv().BACKUP_SECRET;

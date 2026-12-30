@@ -2,6 +2,7 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { isAdmin } from '@/server/admin-session';
 import { getSession, type PlayerSession } from '@/server/session';
 import { getSupabaseAdminClient } from '@/db/admin';
 import type { Json } from '@/types/database';
@@ -43,8 +44,8 @@ export class ApiError extends Error {
 /**
  * 入場済みでなければ 401。書き込み系ハンドラの先頭で必ず呼ぶ。
  *
- * **観戦者もここで弾く。** 観戦者は合言葉を通していないうえ誰かも名乗って
- * いないので、書き込みの記録（write_logs）に残す名前が無い。
+ * **観戦者もここで弾く。** 観戦者は誰かを名乗っていないので、
+ * 書き込みの記録（write_logs）に残す名前が無い。
  */
 export async function requirePlayer(): Promise<PlayerSession> {
   const session = await getSession();
@@ -55,6 +56,17 @@ export async function requirePlayer(): Promise<PlayerSession> {
     throw new ApiError(403, '観戦中は書き込めません。名前を選んで入場してください。');
   }
   return session;
+}
+
+/** 書き込みの記録に残す「だれ」。管理者は 1 人ずつ分けないので、参加者の id を持たない。 */
+export type Writer = { playerId: string | null; playerName: string };
+
+/** 管理者でなければ 401。管理者の書き込みは、`requirePlayer()` の代わりにこれで始める。 */
+export async function requireAdmin(): Promise<Writer> {
+  if (!(await isAdmin())) {
+    throw new ApiError(401, '管理者としてログインしてください。');
+  }
+  return { playerId: null, playerName: '管理者' };
 }
 
 /** リクエストボディを zod で検証する。壊れた入力は 400 で返す。 */
@@ -82,7 +94,7 @@ export async function parseBody<T extends z.ZodType>(
  * 大会後の突き合わせと、当日トラブル時の巻き戻し判断に使う。
  */
 export async function logWrite(
-  player: PlayerSession,
+  player: Writer,
   action: string,
   actionDetail?: unknown
 ): Promise<void> {

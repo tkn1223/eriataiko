@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { loadTestEnv } from '../tests/load-env.mjs';
 import { enterAsPlayer, enterAsViewer } from './helpers/enter';
 import {
   createLongNamePlayer,
@@ -70,8 +69,6 @@ test('観戦者が名前を選んで入ると、そのまま自分の myペー�
 
   await page.getByRole('button', { name: /愛知南/ }).click();
   await page.getByRole('button', { name: /さとう/ }).click();
-  await page.getByPlaceholder('当日配布された合言葉').fill(loadTestEnv().TOURNAMENT_PASSCODE);
-  await page.getByRole('button', { name: '入場する' }).click();
 
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.getByTestId('my-heading').getByText('さとう')).toBeVisible();

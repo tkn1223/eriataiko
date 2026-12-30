@@ -23,6 +23,10 @@ describe('サーバーの環境変数は process.env から読まれている', 
     expect(serverEnv().BACKUP_SECRET).toBe('test-backup-secret');
   });
 
+  test('ADMIN_PASSCODE が読めている（.env.test の値）', () => {
+    expect(serverEnv().ADMIN_PASSCODE).toBe('かんりがんばれ2027');
+  });
+
   test('Google のバックアップ用の 3 つが読めている', () => {
     const env = serverEnv();
     expect(env.GOOGLE_SERVICE_ACCOUNT_EMAIL).toBe('backup@example.gserviceaccount.com');

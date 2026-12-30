@@ -61,8 +61,16 @@ describe('大会データの表は anon から読めるが書けない', () => {
   let spareCompetitionId = '';
 
   beforeAll(async () => {
+    // 同時に走るテスト（取り込みなど）の一時的な行を拾うと、途中で片付けられて落ちる。
+    // いちばん古い行 = 最初から入っているサンプルを選ぶ（id は、日時が同じときに毎回同じ行にするため）
     const one = async (table: string, columns = 'id') => {
-      const { data, error } = await admin.from(table).select(columns).limit(1).single();
+      const { data, error } = await admin
+        .from(table)
+        .select(columns)
+        .order('created_at')
+        .order('id')
+        .limit(1)
+        .single();
       expect(error, `${table} にサンプルデータが必要: ${error?.message}`).toBeNull();
       return data as unknown as Record<string, string>;
     };
@@ -101,7 +109,7 @@ describe('大会データの表は anon から読めるが書けない', () => {
 
     // 出場者がまだ 1 人もいない試合を探す（決勝の枠はこれに当たる）。
     // 埋まっている試合を狙うと、RLS ではなく重複で落ちて意味が無くなる。
-    const { data: allMatches } = await admin.from('matches').select('id');
+    const { data: allMatches } = await admin.from('matches').select('id').order('created_at');
     const { data: taken } = await admin.from('match_players').select('match_id');
     const takenIds = new Set((taken ?? []).map((r) => r.match_id));
     const emptyMatch = (allMatches ?? []).find((m) => !takenIds.has(m.id))!;
@@ -116,6 +124,7 @@ describe('大会データの表は anon から読めるが書けない', () => {
       .from('participants')
       .select('id')
       .not('id', 'in', `(${(usedParticipants ?? []).map((r) => r.participant_id).join(',')})`)
+      .order('created_at')
       .limit(1)
       .single();
 
@@ -268,6 +277,49 @@ describe('大会データの表は anon から読めるが書けない', () => {
 });
 
 /**
+ * 公開の状態（competitions の 3 列）。書き換えられると、誰でも公開前の画面を開けるようになる。
+ * 「いまの大会」はほかのテストと共有しているので、専用の大会を作って試す。
+ */
+describe('公開の状態は anon から書き換えられない', () => {
+  let competitionId = '';
+
+  beforeAll(async () => {
+    const { data, error } = await admin
+      .from('competitions')
+      .insert({ name: 'rls-テスト用（公開の状態）', held_on: '2099-01-03' })
+      .select('id')
+      .single();
+    expect(error).toBeNull();
+    competitionId = data!.id;
+  });
+
+  afterAll(async () => {
+    if (competitionId) await admin.from('competitions').delete().eq('id', competitionId);
+  });
+
+  test.each(['participants_released', 'draw_released', 'entry_released'])(
+    '%s は書き換えられない',
+    async (column) => {
+      await anon
+        .from('competitions')
+        .update({ draw_released: true, [column]: true })
+        .eq('id', competitionId);
+
+      const { data } = await admin
+        .from('competitions')
+        .select('participants_released, draw_released, entry_released')
+        .eq('id', competitionId)
+        .single();
+      expect(data).toEqual({
+        participants_released: false,
+        draw_released: false,
+        entry_released: false,
+      });
+    }
+  );
+});
+
+/**
  * 試合の入力担当の列（matches.scorer_participant_id / scorer_claimed_at）。
  * 担当は全員の画面に映すので読めるが、書けるのは入口（Route Handler）だけ。
  * 書けてしまうと、誰でも他人を担当から外したり、自分を担当にして点を止められる。
@@ -278,8 +330,18 @@ describe('試合の入力担当の列は anon から読めるが書けない', (
   const scoredAt = '2027-01-22T10:00:00.000Z';
 
   beforeAll(async () => {
-    const { data: match } = await admin.from('matches').select('id').limit(1).single();
-    const { data: participant } = await admin.from('participants').select('id').limit(1).single();
+    const { data: match } = await admin
+      .from('matches')
+      .select('id')
+      .order('created_at')
+      .limit(1)
+      .single();
+    const { data: participant } = await admin
+      .from('participants')
+      .select('id')
+      .order('created_at')
+      .limit(1)
+      .single();
     matchId = match!.id;
     participantId = participant!.id;
     await admin
@@ -343,7 +405,12 @@ describe('お知らせの宛先（push_subscriptions）は anon から読めず�
   let participantId = '';
 
   beforeAll(async () => {
-    const { data: participant } = await admin.from('participants').select('id').limit(1).single();
+    const { data: participant } = await admin
+      .from('participants')
+      .select('id')
+      .order('created_at')
+      .limit(1)
+      .single();
     participantId = participant!.id;
     const { error } = await admin.from('push_subscriptions').insert({
       endpoint,
@@ -393,5 +460,66 @@ describe('お知らせの宛先（push_subscriptions）は anon から読めず�
 
     const { data } = await admin.from('push_subscriptions').select('id').eq('endpoint', endpoint);
     expect(data).toHaveLength(1);
+  });
+});
+
+/**
+ * 参加者の自己紹介と、名簿に書いた順（participants の列）。
+ * 一覧に出すので読めるが、書けるのは取り込みだけ。
+ * 仕様: docs/specs/2026-12-30-staged-publish.md（PR 3）
+ */
+describe('参加者の自己紹介の列は anon から読めるが書けない', () => {
+  const PLAYER_NUMBER = 700002;
+  let participantId = '';
+  const original = { roster_order: 1, level_comment: '元のレベル感', enthusiasm: '元の意気込み' };
+
+  async function cleanup() {
+    await admin.from('competitions').delete().eq('name', 'rls-テスト用（自己紹介）');
+    await admin.from('players').delete().eq('player_number', PLAYER_NUMBER);
+  }
+
+  beforeAll(async () => {
+    await cleanup();
+    const competition = await admin
+      .from('competitions')
+      .insert({ name: 'rls-テスト用（自己紹介）', held_on: '2099-01-03' })
+      .select('id')
+      .single();
+    const player = await admin
+      .from('players')
+      .insert({ player_number: PLAYER_NUMBER, name: 'rls-テスト用（自己紹介）' })
+      .select('id')
+      .single();
+    const participant = await admin
+      .from('participants')
+      .insert({ competition_id: competition.data!.id, player_id: player.data!.id, ...original })
+      .select('id')
+      .single();
+    expect(participant.error).toBeNull();
+    participantId = participant.data!.id;
+  });
+
+  afterAll(cleanup);
+
+  test('anon の鍵で自己紹介文を読めるが、書き換えられない', async () => {
+    const columns = 'roster_order, level_comment, enthusiasm';
+    const readByAnon = await anon
+      .from('participants')
+      .select(columns)
+      .eq('id', participantId)
+      .single();
+    expect(readByAnon.data).toEqual(original);
+
+    await anon
+      .from('participants')
+      .update({ roster_order: 9, level_comment: '書き換えた', enthusiasm: '書き換えた' })
+      .eq('id', participantId);
+
+    const { data } = await admin
+      .from('participants')
+      .select(columns)
+      .eq('id', participantId)
+      .single();
+    expect(data).toEqual(original);
   });
 });

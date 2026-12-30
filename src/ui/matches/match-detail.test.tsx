@@ -70,6 +70,7 @@ function renderDetail(
       matchId={matchId}
       scorerNames={{ 'part-kei': 'ケイ（もりの）' }}
       canCorrect={false}
+      showCourtsLink
       corrected={null}
       stageLabel="予選リーグ"
       completedMatches={2}
@@ -188,6 +189,14 @@ describe('1e 終わった試合の詳しい画面', () => {
       'href',
       '/matches/m-2/correct'
     );
+  });
+
+  test('当日の入場が公開前なら、試合速報への入り口を出さない', () => {
+    const { unmount } = renderDetail('m-3');
+    expect(screen.getByRole('link', { name: /試合速報を開く/ })).toBeInTheDocument();
+    unmount();
+    renderDetail('m-3', { showCourtsLink: false });
+    expect(screen.queryByRole('link', { name: /試合速報を開く/ })).not.toBeInTheDocument();
   });
 
   test('観戦者（canCorrect なし）には［得点を訂正する］が出ない', () => {

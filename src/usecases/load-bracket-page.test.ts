@@ -45,6 +45,7 @@ function fakeDeps(overrides: Partial<LoadBracketPageDeps> = {}): LoadBracketPage
   return {
     findCurrentCompetition: vi.fn().mockResolvedValue({ id: 'competition-1' }),
     findBracketData: vi.fn().mockResolvedValue(WITH_LEAGUE),
+    countListedParticipants: vi.fn().mockResolvedValue(72),
     ...overrides,
   };
 }
@@ -95,7 +96,7 @@ describe('大会が無い／つながらない／予選の組み合わせが無�
 
     const result = await loadBracketPage(deps, PLAYER);
 
-    expect(result).toEqual({ kind: 'no-league' });
+    expect(result).toEqual({ kind: 'no-league', participantCount: 72 });
   });
 });
 
@@ -134,5 +135,23 @@ describe('読めたときは画面の形を返す', () => {
     await loadBracketPage(deps, null);
 
     expect(deps.findBracketData).toHaveBeenCalledWith('competition-1', null);
+  });
+});
+
+describe('対戦表の一番上に出す参加者の人数', () => {
+  test('ready にも人数が入る', async () => {
+    const result = await loadBracketPage(fakeDeps(), PLAYER);
+
+    expect(result).toMatchObject({ kind: 'ready', participantCount: 72 });
+  });
+
+  test('人数が読めなくても対戦表は出し、人数なし（null）にする', async () => {
+    const deps = fakeDeps({
+      countListedParticipants: vi.fn().mockRejectedValue(new Error('timeout')),
+    });
+
+    const result = await loadBracketPage(deps, PLAYER);
+
+    expect(result).toMatchObject({ kind: 'ready', participantCount: null });
   });
 });

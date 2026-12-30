@@ -1,8 +1,10 @@
+import { blockedScreen } from '@/app/(app)/blocked';
 import { notFound } from 'next/navigation';
 import { matchesLoadFailure } from '@/app/(app)/matches/load-failure';
 import { findCurrentCompetitionId } from '@/db/me';
 import { findMatchesBoardData } from '@/db/matches-board';
-import { getSession } from '@/server/session';
+import { isMatchDayOpen } from '@/domain/release';
+import { checkPageAccess } from '@/server/page-access';
 import { MatchDetail } from '@/ui/matches/match-detail';
 import { loadMatchesPage } from '@/usecases/load-matches-page';
 
@@ -27,11 +29,17 @@ function correctedOf(value: string | string[] | undefined): number | null {
  * 仕様: docs/specs/2026-11-22-matches-redesign.md
  */
 export default async function Page({ params, searchParams }: PageProps<'/matches/[matchId]'>) {
+  // **データを読む前に**確かめる（公開前の組み合わせを端末に送らないため）
+  const access = await checkPageAccess('matches');
+  if (access.kind !== 'open') return blockedScreen('matches', access);
+
+  const matchDayOpen = access.release !== null && isMatchDayOpen(access.release, access.isAdmin);
+
   const { matchId } = await params;
   const corrected = correctedOf((await searchParams).corrected);
   const state = await loadMatchesPage(
     { findCurrentCompetitionId, findMatchesBoardData },
-    await getSession()
+    access.session
   );
 
   if (state.kind !== 'ready') return matchesLoadFailure(state);
@@ -43,7 +51,8 @@ export default async function Page({ params, searchParams }: PageProps<'/matches
       board={state.view.board}
       matchId={matchId}
       scorerNames={state.view.scorerNames}
-      canCorrect={state.isPlayer}
+      canCorrect={state.isPlayer && matchDayOpen}
+      showCourtsLink={matchDayOpen}
       corrected={corrected}
       stageLabel={state.view.stageLabel}
       completedMatches={state.view.completedMatches}

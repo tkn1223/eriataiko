@@ -84,6 +84,9 @@ lines = [
     ("・運営の対戦表（印刷用）から、このタブに数式で写すと楽です。毎年レイアウトが変わっても、直すのは数式だけで済みます", False),
     ("・コートは数字で書きます。会場の A〜I は 1〜9 に直してください（例：=CODE(\"A\")-64 で A→1）", False),
     ("・人は選手番号で書きます。番号は年をまたいでずっと同じ人に同じ番号です", False),
+    ("・参加者一覧は「選手」タブに書いた順に並びます。チームごとに、読みの五十音順で書いてください", False),
+    ("・「レベル感」「意気込み」は参加者一覧で公開されます（空でもかまいません）。本人に伝えてから公開してください", False),
+    ("・組み合わせが決まる前は、「試合」タブを見出しの行だけにすると、選手だけを取り込めます", False),
     ("", False),
     ("■ CSV での保存（Google スプレッドシート）", True),
     ("1. 「大会」タブを開いて、ファイル → ダウンロード → カンマ区切り形式（.csv）", False),
@@ -116,16 +119,22 @@ input_area(ws, "C")
 
 # ---- 選手 ----
 ws = wb.create_sheet("選手")
-table(ws, rows("選手"), [12, 22, 16, 10], [
+table(ws, rows("選手"), [12, 22, 16, 10, 36, 36], [
     "選手番号（整数）。年をまたいでずっと同じ人に同じ番号。重ならないこと。",
     "画面に出る名前（ニックネーム）。",
     "大会タブのチーム名。試合に出ない係の人は空。",
     "大会タブの部の名前。試合に出ない係の人は空。",
+    "自己紹介。参加者一覧で名前を押すと開く。空でもよい。欄の中で改行できる。",
+    "自己紹介。書き方はレベル感と同じ。",
 ])
+# 何行も書く人がいるので、折り返して全部見えるようにする
+for row in ws.iter_rows(min_row=2, min_col=5, max_col=6, max_row=ws.max_row):
+    for cell in row:
+        cell.alignment = Alignment(wrap_text=True, vertical="top")
 flag(ws, f"A2:A{MAXROW}", 'AND($A2<>"",COUNTIF($A:$A,$A2)>1)', bad_fill)
 flag(ws, f"C2:C{MAXROW}", 'AND($C2<>"",COUNTIFS(INDIRECT("大会!$A:$A"),"チーム",INDIRECT("大会!$B:$B"),$C2)=0)', bad_fill)
 flag(ws, f"D2:D{MAXROW}", 'AND($D2<>"",COUNTIFS(INDIRECT("大会!$A:$A"),"部",INDIRECT("大会!$B:$B"),$D2)=0)', bad_fill)
-input_area(ws, "D")
+input_area(ws, "F")
 
 # ---- 試合 ----
 ws = wb.create_sheet("試合")

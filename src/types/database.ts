@@ -7,29 +7,38 @@ export type Database = {
         Row: {
           court_count: number | null;
           created_at: string;
+          draw_released: boolean;
+          entry_released: boolean;
           hall_id: string | null;
           held_on: string;
           id: string;
           is_current: boolean;
           name: string;
+          participants_released: boolean;
         };
         Insert: {
           court_count?: number | null;
           created_at?: string;
+          draw_released?: boolean;
+          entry_released?: boolean;
           hall_id?: string | null;
           held_on: string;
           id?: string;
           is_current?: boolean;
           name: string;
+          participants_released?: boolean;
         };
         Update: {
           court_count?: number | null;
           created_at?: string;
+          draw_released?: boolean;
+          entry_released?: boolean;
           hall_id?: string | null;
           held_on?: string;
           id?: string;
           is_current?: boolean;
           name?: string;
+          participants_released?: boolean;
         };
         Relationships: [
           {
@@ -349,24 +358,33 @@ export type Database = {
           competition_id: string;
           created_at: string;
           division_id: string | null;
+          enthusiasm: string | null;
           id: string;
+          level_comment: string | null;
           player_id: string;
+          roster_order: number | null;
           team_id: string | null;
         };
         Insert: {
           competition_id: string;
           created_at?: string;
           division_id?: string | null;
+          enthusiasm?: string | null;
           id?: string;
+          level_comment?: string | null;
           player_id: string;
+          roster_order?: number | null;
           team_id?: string | null;
         };
         Update: {
           competition_id?: string;
           created_at?: string;
           division_id?: string | null;
+          enthusiasm?: string | null;
           id?: string;
+          level_comment?: string | null;
           player_id?: string;
+          roster_order?: number | null;
           team_id?: string | null;
         };
         Relationships: [

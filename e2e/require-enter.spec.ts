@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * 入場していない人を入場画面へ送る（`src/app/(app)/layout.tsx`）。
+ * 当日の入場が公開中（seed の状態）のとき、入場していない人を入場画面へ送る
+ * （`src/server/page-access.ts`）。公開前の見え方は `e2e/staged-publish.spec.ts`。
  *
  * **これは守りではなく入口の案内。** 書き込みは requirePlayer() が別に
  * 止めており、読み取りは元々誰でも見てよいデータ。ここで確かめたいのは
@@ -51,9 +52,6 @@ test.describe('入場したあと', () => {
     await page.goto('/enter');
     await page.getByRole('button', { name: /愛知南/ }).click();
     await page.getByRole('button', { name: /さとう/ }).click();
-    // .env.test の合言葉
-    await page.getByPlaceholder('当日配布された合言葉').fill('がんばれ2027');
-    await page.getByRole('button', { name: '入場する' }).click();
     await expect(page).toHaveURL(/\/courts$/);
 
     await page.goto('/courts');
@@ -67,8 +65,6 @@ test.describe('入場したあと', () => {
     await page.goto('/enter');
     await page.getByRole('button', { name: /愛知南/ }).click();
     await page.getByRole('button', { name: /さとう/ }).click();
-    await page.getByPlaceholder('当日配布された合言葉').fill('がんばれ2027');
-    await page.getByRole('button', { name: '入場する' }).click();
     await expect(page).toHaveURL(/\/courts$/);
     await page.goto('/me');
     await page.getByRole('button', { name: /名前を選ぶ画面に戻る/ }).click();

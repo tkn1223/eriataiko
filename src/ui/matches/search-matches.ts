@@ -1,4 +1,5 @@
 import { matchWinner } from '@/domain/match-rules';
+import { normalizeName } from '@/domain/name-search';
 import type { BoardMatch } from '@/ui/matches/types';
 
 /**
@@ -16,15 +17,10 @@ export type SearchResult = {
   record: { wins: number; losses: number };
 };
 
-/** 全角・半角のゆれと大文字小文字を無視して比べるための形にする。 */
-function normalize(text: string): string {
-  return text.normalize('NFKC').trim().toLowerCase();
-}
-
 function sideMatches(team: BoardMatch['teamA'], query: string): boolean {
   // 「予選1位」のような未定の枠の名前は誰でもないので当てない
   const names = [...team.players, team.teamName ?? ''];
-  return names.some((name) => normalize(name).includes(query));
+  return names.some((name) => normalizeName(name).includes(query));
 }
 
 /** コート番号・試合順の順。コートが未定・順番が未定のものは最後。 */
@@ -35,7 +31,7 @@ function byCourtAndOrder(a: BoardMatch, b: BoardMatch): number {
 }
 
 export function searchMatches(board: BoardMatch[], rawQuery: string): SearchResult {
-  const query = normalize(rawQuery);
+  const query = normalizeName(rawQuery);
   const result: SearchResult = { live: [], upcoming: [], done: [], record: { wins: 0, losses: 0 } };
   if (query === '') return result;
 

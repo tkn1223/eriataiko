@@ -28,6 +28,7 @@ const admin = createClient(
 const COMPETITION_NAME = 'CSV取込テスト大会';
 const DATE_A = '2098-06-15';
 const DATE_B = '2098-07-20';
+const DATE_C = '2098-08-10';
 const HALL_NAME = 'CSV取込テスト体育館';
 const SAMPLE_PLAYER_NUMBERS = Array.from({ length: 25 }, (_, i) => 5001 + i);
 
@@ -113,7 +114,7 @@ async function countRows(competitionId: string) {
 let originalCurrentIds: string[] = [];
 
 async function cleanup() {
-  await admin.from('competitions').delete().in('held_on', [DATE_A, DATE_B]);
+  await admin.from('competitions').delete().in('held_on', [DATE_A, DATE_B, DATE_C]);
   await admin.from('players').delete().in('player_number', SAMPLE_PLAYER_NUMBERS);
   await admin.from('halls').delete().eq('name', HALL_NAME);
 }
@@ -353,5 +354,144 @@ describe('いまの大会の印を移す（set-current）', () => {
 
   test('その日付の大会が無ければ止まる', async () => {
     await expect(setCurrentCompetition(admin, '2098-12-31')).rejects.toThrow(/ありません/);
+  });
+});
+
+/** 仕様: docs/specs/2026-12-30-staged-publish.md（PR 3） */
+describe('選手だけの取り込みと自己紹介', () => {
+  const NAME = 'CSV取込テスト大会（名簿）';
+
+  /** 見本の大会.csv と、差し替えられる 選手.csv・試合.csv で計画を作る */
+  function rosterPlan(edit: { playersCsv?: string; matchesCsv?: string; name?: string } = {}) {
+    const { problems, plan } = buildCompetitionPlan({
+      competitionCsv: read('大会')
+        .replace(/^大会,.*$/m, `大会,${edit.name ?? NAME},${DATE_C}`)
+        .replace(/^会場,.*$/m, `会場,${HALL_NAME},9`),
+      playersCsv: edit.playersCsv ?? read('選手'),
+      matchesCsv: edit.matchesCsv ?? read('試合'),
+    });
+    expect(problems).toEqual([]);
+    return plan!;
+  }
+  const noMatches = () => read('試合').split('\n')[0] + '\n';
+
+  async function competitionRow() {
+    const { data, error } = await admin
+      .from('competitions')
+      .select('*')
+      .eq('held_on', DATE_C)
+      .single();
+    expect(error).toBeNull();
+    return data!;
+  }
+
+  async function participantsOf(competitionId: string) {
+    const { data, error } = await admin
+      .from('participants')
+      .select('id, roster_order, level_comment, enthusiasm, players!inner(player_number)')
+      .eq('competition_id', competitionId)
+      .order('roster_order')
+      .limit(100);
+    expect(error).toBeNull();
+    return data as unknown as {
+      id: string;
+      roster_order: number;
+      level_comment: string | null;
+      enthusiasm: string | null;
+      players: { player_number: number };
+    }[];
+  }
+
+  test('試合.csv が見出しだけでも、選手・チーム・部が取り込まれ、書いた順と自己紹介が入る', async () => {
+    const playersCsv = [
+      '選手番号,名前,チーム,部,レベル感,意気込み',
+      '5003,ソウタ,あおぞら,,"週 1 回\n経験 3 年",楽しみます',
+      '5001,ハルキ,あおぞら,,,',
+    ].join('\n');
+    const result = await importCompetition(
+      admin,
+      rosterPlan({ playersCsv, matchesCsv: noMatches() })
+    );
+
+    expect(await countRows(result.competitionId)).toMatchObject({
+      divisions: 3,
+      teams: 4,
+      participants: 2,
+      matches: 0,
+    });
+    expect(
+      (await participantsOf(result.competitionId)).map((row) => [
+        row.players.player_number,
+        row.roster_order,
+        row.level_comment,
+        row.enthusiasm,
+      ])
+    ).toEqual([
+      [5003, 1, '週 1 回\n経験 3 年', '楽しみます'],
+      [5001, 2, null, null],
+    ]);
+  });
+
+  test('公開の状態は、入れ直しても変わらない', async () => {
+    const before = await competitionRow();
+    // 公開の列は別の PR の移行で足される。この表にあるときだけ、公開中にしてから確かめる
+    const releaseColumns = Object.keys(before).filter((key) => key.endsWith('_released'));
+    if (releaseColumns.length > 0) {
+      const { error } = await admin
+        .from('competitions')
+        .update(Object.fromEntries(releaseColumns.map((key) => [key, true])))
+        .eq('id', before.id);
+      expect(error).toBeNull();
+    }
+    const released = await competitionRow();
+
+    // 組み合わせが決まったあと、3 枚そろえて同じコマンドで入れ直す
+    await importCompetition(admin, rosterPlan());
+
+    expect(await competitionRow()).toEqual(released);
+    expect((await countRows(before.id)).matches).toBe(30);
+  });
+
+  test('自己紹介の列がまだ無いデータベースには、何も消さずに止まる', async () => {
+    const competition = await competitionRow();
+    const participantsBefore = await participantsOf(competition.id);
+    // 列を足す前の表の返事をまねる（本物の表から列を外すと、ほかのテストが壊れるため）
+    const withoutColumns = new Proxy(admin, {
+      get(target, key) {
+        if (key !== 'from') return Reflect.get(target, key);
+        return (table: string) =>
+          table === 'participants'
+            ? {
+                select: () => ({
+                  limit: async () => ({ data: null, error: { message: 'column does not exist' } }),
+                }),
+              }
+            : target.from(table as 'competitions');
+      },
+    });
+
+    await expect(importCompetition(withoutColumns, rosterPlan())).rejects.toBeInstanceOf(
+      ImportBlockedError
+    );
+    expect(await participantsOf(competition.id)).toEqual(participantsBefore);
+  });
+
+  test('試合が入っている大会に試合 0 件で入れ直すと、何も書き換えずに止まる', async () => {
+    const competition = await competitionRow();
+    const countsBefore = await countRows(competition.id);
+    const participantsBefore = await participantsOf(competition.id);
+
+    const attempt = importCompetition(
+      admin,
+      rosterPlan({ matchesCsv: noMatches(), name: `${NAME}（直し）` })
+    );
+    await expect(attempt).rejects.toBeInstanceOf(ImportBlockedError);
+    await expect(attempt).rejects.toThrow(/試合が 0 件/);
+
+    expect(await competitionRow()).toEqual(competition);
+    expect(await participantsOf(competition.id)).toEqual(participantsBefore);
+    expect((await countRows(competition.id)).matchRows.map((row) => row.id).sort()).toEqual(
+      countsBefore.matchRows.map((row) => row.id).sort()
+    );
   });
 });

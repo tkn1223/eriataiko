@@ -178,6 +178,27 @@ describe('人と参加', () => {
     expect(error).toBeNull();
   });
 
+  test('名簿に書いた順・レベル感・意気込みは空でもよく、改行も長い文も持てる', async () => {
+    const playerId = await insertOne('players', {
+      player_number: numberBase + 52,
+      name: `${tag} 自己紹介`,
+    });
+    const id = await insertOne('participants', {
+      competition_id: ids.competitionId,
+      player_id: playerId,
+    });
+    const columns = 'roster_order, level_comment, enthusiasm';
+    const empty = await admin.from('participants').select(columns).eq('id', id).single();
+    expect(empty.data).toEqual({ roster_order: null, level_comment: null, enthusiasm: null });
+
+    const long = `1行目\n${'長'.repeat(2000)}`;
+    const { error } = await admin
+      .from('participants')
+      .update({ roster_order: 1, level_comment: long, enthusiasm: '🏸' })
+      .eq('id', id);
+    expect(error).toBeNull();
+  });
+
   test('「得点を入れてよいか」の列は持たない（参加者は全員入れられる）', async () => {
     // 入力できないのは観戦者だけで、観戦者はこの表に行を持たない。
     // 経緯は docs/specs/2026-08-29-naming-review.md の「決めたこと」。
@@ -213,6 +234,32 @@ describe('大会', () => {
       .from('competitions')
       .delete()
       .in('name', [`${tag} 過去A`, `${tag} 過去B`]);
+  });
+});
+
+describe('公開の状態', () => {
+  test('新しい大会は、何も公開していない状態から始まる', async () => {
+    const { data, error } = await admin
+      .from('competitions')
+      .select('participants_released, draw_released, entry_released')
+      .eq('id', ids.competitionId)
+      .single();
+
+    expect(error).toBeNull();
+    expect(data).toEqual({
+      participants_released: false,
+      draw_released: false,
+      entry_released: false,
+    });
+  });
+
+  test('「組み合わせ」が公開前のまま「当日の入場」は公開できない（表の側でも守る）', async () => {
+    const { error } = await admin
+      .from('competitions')
+      .update({ entry_released: true })
+      .eq('id', ids.competitionId);
+
+    expect(error?.code).toBe('23514');
   });
 });
 

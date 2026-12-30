@@ -60,4 +60,31 @@ describe('BottomNav', () => {
       expect(link.querySelector('svg')).not.toBeNull();
     }
   });
+
+  test('参加者一覧（/participants）では「対戦表」が現在地。メニューは 4 つのまま', () => {
+    mockPathname.mockReturnValue('/participants');
+    render(<BottomNav />);
+
+    expect(screen.getByRole('link', { name: /対戦表/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getAllByRole('link')).toHaveLength(4);
+  });
+
+  test('渡された項目だけ出る。参加者 / 進行表 / 対戦表 の 3 つでは、参加者一覧は「参加者」が現在地', () => {
+    mockPathname.mockReturnValue('/participants');
+    render(<BottomNav items={['/participants', '/matches', '/bracket']} />);
+
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      '参加者',
+      '進行表',
+      '対戦表',
+    ]);
+    expect(screen.getByRole('link', { name: '参加者' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: '対戦表' })).not.toHaveAttribute('aria-current');
+  });
+
+  test('項目が無ければ、メニューそのものを出さない', () => {
+    render(<BottomNav items={[]} />);
+
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
 });

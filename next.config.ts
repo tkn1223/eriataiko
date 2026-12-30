@@ -39,6 +39,11 @@ const nextConfig: NextConfig = {
   // Vercel では無視されるので付けたままで問題ない。
   output: 'standalone',
 
+  // ホーム画面への追加方法（public/install.html）。アプリの中からはつながず、URL を配って開いてもらう。
+  async rewrites() {
+    return [{ source: '/install', destination: '/install.html' }];
+  },
+
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

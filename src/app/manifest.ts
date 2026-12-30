@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { APP_NAME } from '@/config/app';
 
 /**
  * ホーム画面に置いたときのアプリ情報（`/manifest.webmanifest` として配られる）。
@@ -6,9 +7,8 @@ import type { MetadataRoute } from 'next';
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'バドミントン大会 進行管理',
-    // iPhone のホーム画面の名前（layout.tsx の appleWebApp.title）と揃える
-    short_name: '大会進行',
+    name: APP_NAME,
+    short_name: APP_NAME,
     description: 'コート進行表と勝ち上がりトーナメント表',
     start_url: '/',
     display: 'standalone',

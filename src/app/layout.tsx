@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from 'next';
+import { APP_NAME } from '@/config/app';
 import { Providers } from '@/ui/providers';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'バドミントン大会 進行管理',
+  title: APP_NAME,
   description: 'コート進行表と勝ち上がりトーナメント表',
   // 大会関係者だけが見るページなので検索させない
   robots: { index: false, follow: false },
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: '大会進行',
+    title: APP_NAME,
   },
 };
 

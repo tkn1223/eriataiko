@@ -9,9 +9,12 @@ import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
 import { BackToBracket } from '@/ui/participants/back-to-bracket';
 import { ParticipantsPage } from '@/ui/participants/participants-page';
 import { loadParticipantsPage } from '@/usecases/load-participants-page';
+import { pageMetadata } from '@/config/page-meta';
 
 // 開くたびにいまの名簿を読む（対戦表と同じ）
 export const dynamic = 'force-dynamic';
+
+export const metadata = pageMetadata('participants');
 
 /**
  * 「参加者一覧」画面。対戦表の一番上（当日の入場を公開するまではメニュー）から開く。

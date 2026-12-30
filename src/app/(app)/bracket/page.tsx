@@ -9,9 +9,12 @@ import { BracketPage } from '@/ui/bracket/bracket-page';
 import { ParticipantsLink } from '@/ui/bracket/participants-link';
 import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
 import { ErrorBlock } from '@/ui/components/error-block';
+import { pageMetadata } from '@/config/page-meta';
 
 // 入場状態（Cookie）を見るので常に動的レンダリング（src/app/(app)/courts/page.tsx と同じ）
 export const dynamic = 'force-dynamic';
+
+export const metadata = pageMetadata('bracket');
 
 /**
  * 「大会が設定されていない」ときの案内。マイページ（`/me`）・結果LIVE と同じ文言にそろえる

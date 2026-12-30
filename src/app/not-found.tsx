@@ -2,6 +2,9 @@ import Link from 'next/link';
 import { PlainPage } from '@/ui/components/plain-page';
 import { TABS } from '@/config/tabs';
 import { TOURNAMENT_NAME } from '@/config/tournament';
+import { pageMetadata } from '@/config/page-meta';
+
+export const metadata = pageMetadata('notFound');
 
 /** 戻り先は、当日いちばん見られる画面（メニューの先頭）。 */
 const HOME_TAB = TABS[0];

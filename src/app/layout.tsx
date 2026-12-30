@@ -4,7 +4,8 @@ import { Providers } from '@/ui/providers';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: APP_NAME,
+  // 画面ごとの名前は src/config/page-meta.ts。タブには「参加者一覧｜エリア対抗」と出る
+  title: { default: APP_NAME, template: `%s｜${APP_NAME}` },
   description: 'コート進行表と勝ち上がりトーナメント表',
   // 大会関係者だけが見るページなので検索させない
   robots: { index: false, follow: false },

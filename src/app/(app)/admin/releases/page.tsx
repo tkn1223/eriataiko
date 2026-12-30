@@ -4,8 +4,11 @@ import { isAdmin } from '@/server/admin-session';
 import { ReleaseSettings } from '@/ui/admin/release-settings';
 import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
 import { ErrorBlock } from '@/ui/components/error-block';
+import { pageMetadata } from '@/config/page-meta';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata = pageMetadata('adminReleases');
 
 /**
  * 公開の設定。管理者だけが開ける。切り替えは `PUT /api/admin/releases`。

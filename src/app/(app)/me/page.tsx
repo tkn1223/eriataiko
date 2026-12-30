@@ -8,9 +8,12 @@ import { MyPage } from '@/ui/me/my-page';
 import { findEntryOptions, type EntryOptions } from '@/db/entry-options';
 import { EntryGate } from '@/ui/enter/entry-gate';
 import { NavbarSubtitle } from '@/ui/navbar-subtitle';
+import { pageMetadata } from '@/config/page-meta';
 
 // 入場状態（Cookie）を見るので常に動的レンダリング（src/app/enter/page.tsx と同じ）
 export const dynamic = 'force-dynamic';
+
+export const metadata = pageMetadata('me');
 
 /**
  * 「大会が設定されていない」「その大会にあなたの登録がない」ときの選手向けの案内。

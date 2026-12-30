@@ -264,8 +264,8 @@ export function BadgeIcon({ className }: IconProps) {
 }
 
 /*
- * 参加者・虫めがね・鍵・歯車・ログアウトの印。Lucide（https://lucide.dev 、ISC ライセンス、
- * Copyright (c) Lucide Contributors）の `users` `search` `lock` `settings` `log-out` を写したもの。
+ * 参加者・虫めがね・開く印・鍵・歯車・ログアウトの印。Lucide（https://lucide.dev 、ISC ライセンス、
+ * Copyright (c) Lucide Contributors）の `users` `search` `chevron-down` `lock` `settings` `log-out` を写したもの。
  * ライブラリは入れない。
  */
 const LUCIDE_STROKE = {
@@ -329,6 +329,15 @@ export function LogOutIcon({ className }: IconProps) {
         <path d="M21 12H9" />
         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
       </g>
+    </Svg>
+  );
+}
+
+/** 参加者の自己紹介を開く印。開いているときは画面側で上下を返す。 */
+export function ChevronDownIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="m6 9 6 6 6-6" {...LUCIDE_STROKE} />
     </Svg>
   );
 }

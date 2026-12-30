@@ -12,6 +12,9 @@ const person = (name: string, n: number, teamId: string | null, divisionId: stri
   playerNumber: n,
   teamId,
   divisionId,
+  rosterOrder: null,
+  levelComment: null as string | null,
+  enthusiasm: null as string | null,
 });
 
 const view = buildParticipantsView({
@@ -185,5 +188,131 @@ describe('ParticipantsPage', () => {
     render(<ParticipantsPage view={view} showBackToBracket={false} />);
 
     expect(screen.queryByRole('link', { name: '対戦表' })).not.toBeInTheDocument();
+  });
+});
+
+/** 仕様: docs/specs/2026-12-30-staged-publish.md（PR 3） */
+describe('ParticipantsPage（自己紹介と、部が決まる前）', () => {
+  const withIntro = (
+    name: string,
+    n: number,
+    levelComment: string | null,
+    enthusiasm: string | null,
+    divisionId: string | null = null
+  ) => ({ ...person(name, n, 't1', divisionId), levelComment, enthusiasm });
+
+  const introView = buildParticipantsView({
+    teams: [{ id: 't1', teamNumber: 1, name: 'あおぞら', sortOrder: 10 }],
+    divisions: [{ id: 'd1', name: '1部', sortOrder: 10 }],
+    participants: [
+      withIntro('りょう', 1, '週 1 回\n経験 3 年', '<b>全力</b> https://example.com 🏸'),
+      withIntro('かた', 2, null, '楽しみます'),
+      withIntro('なし', 3, null, null),
+    ],
+  });
+  const row = (name: string) => screen.getByRole('button', { name });
+  const panelOf = (name: string) =>
+    document.getElementById(row(name).getAttribute('aria-controls')!)!;
+
+  test('名前を押すと「レベル感」と「意気込み」が開き、もう一度押すと閉じる', () => {
+    render(<ParticipantsPage view={introView} />);
+
+    expect(row('りょう')).toHaveAttribute('aria-expanded', 'false');
+    expect(panelOf('りょう')).not.toBeVisible();
+
+    fireEvent.click(row('りょう'));
+    expect(row('りょう')).toHaveAttribute('aria-expanded', 'true');
+    expect(panelOf('りょう')).toBeVisible();
+    expect(panelOf('りょう')).toHaveTextContent('レベル感');
+    expect(panelOf('りょう')).toHaveTextContent('意気込み');
+
+    fireEvent.click(row('りょう'));
+    expect(row('りょう')).toHaveAttribute('aria-expanded', 'false');
+    expect(panelOf('りょう')).not.toBeVisible();
+  });
+
+  test('2 人を同時に開いておける', () => {
+    render(<ParticipantsPage view={introView} />);
+    fireEvent.click(row('りょう'));
+    fireEvent.click(row('かた'));
+
+    expect(panelOf('りょう')).toBeVisible();
+    expect(panelOf('かた')).toBeVisible();
+  });
+
+  test('片方だけ書いた人は書いたほうだけ出る', () => {
+    render(<ParticipantsPage view={introView} />);
+    fireEvent.click(row('かた'));
+
+    expect(panelOf('かた')).toHaveTextContent('意気込み楽しみます');
+    expect(panelOf('かた')).not.toHaveTextContent('レベル感');
+  });
+
+  test('どちらも無い人は名前だけで、開く印が出ず押せない', () => {
+    render(<ParticipantsPage view={introView} />);
+
+    expect(screen.getByText('なし')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'なし' })).not.toBeInTheDocument();
+    const item = screen.getByText('なし').closest('li')!;
+    expect(item.querySelector('svg')).toBeNull();
+    expect(row('りょう').querySelector('svg')).not.toBeNull();
+  });
+
+  test('記号や <b> は文字のまま出て、URL はリンクにならず、改行は残る', () => {
+    render(<ParticipantsPage view={introView} />);
+    fireEvent.click(row('りょう'));
+    const panel = panelOf('りょう');
+
+    expect(panel).toHaveTextContent('<b>全力</b> https://example.com 🏸');
+    expect(panel.querySelector('b, a')).toBeNull();
+    const level = [...panel.querySelectorAll('p')].find((p) => p.textContent?.includes('経験'))!;
+    expect(level.textContent).toBe('週 1 回\n経験 3 年');
+    expect(level.className).toContain('whitespace-pre-line');
+  });
+
+  test('自己紹介文にだけ当たる言葉で検索しても、その人は出ない', () => {
+    render(<ParticipantsPage view={introView} />);
+    search('楽しみ');
+
+    expect(screen.getByRole('status')).toHaveTextContent('当てはまる人は見つかりませんでした');
+    expect(names()).toEqual([]);
+  });
+
+  test('検索や絞り込みをしても、勝手に開いたり閉じたりしない', () => {
+    render(<ParticipantsPage view={introView} />);
+    fireEvent.click(row('りょう'));
+
+    search('ぜんぜん違う');
+    fireEvent.click(screen.getByRole('button', { name: 'すべて表示' }));
+    expect(row('りょう')).toHaveAttribute('aria-expanded', 'true');
+    expect(row('かた')).toHaveAttribute('aria-expanded', 'false');
+
+    search('りょう');
+    expect(row('りょう')).toHaveAttribute('aria-expanded', 'true');
+    expect(marked()).toEqual(['りょう']);
+  });
+
+  test('誰にも部が付いていないと、部の札も部の絞り込みも出ず、チームごとに名前だけが並ぶ', () => {
+    render(<ParticipantsPage view={introView} />);
+
+    expect(screen.queryByRole('group', { name: '部で絞り込む' })).not.toBeInTheDocument();
+    expect(screen.queryByText('部未定')).not.toBeInTheDocument();
+    expect(screen.queryByText('1部')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'あおぞら' })).toBeInTheDocument();
+  });
+
+  test('1 人でも部が付いたら、部の札と部の絞り込みが出る（付いていない人は「部未定」）', () => {
+    render(
+      <ParticipantsPage
+        view={buildParticipantsView({
+          teams: [{ id: 't1', teamNumber: 1, name: 'あおぞら', sortOrder: 10 }],
+          divisions: [{ id: 'd1', name: '1部', sortOrder: 10 }],
+          participants: [person('あ', 1, 't1', 'd1'), person('い', 2, 't1', null)],
+        })}
+      />
+    );
+
+    expect(screen.getByRole('group', { name: '部で絞り込む' })).toBeInTheDocument();
+    expect(screen.getByText('部未定')).toBeInTheDocument();
   });
 });

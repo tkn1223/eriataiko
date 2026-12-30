@@ -1,11 +1,11 @@
 import { classLabelsByDivisionId, type ClassLabel } from '@/domain/class-labels';
 
 /**
- * 参加者一覧の組み立て（純粋な計算）。チーム → 部 → 人（選手番号順）。
+ * 参加者一覧の組み立て（純粋な計算）。チーム → 部 → 人（名簿に書いた順）。
  *
  * **選手番号は並べ替えに使うだけで、返す形には載せない。** 返したものはそのままブラウザへ渡る。
  *
- * 仕様: docs/specs/2026-12-30-staged-publish.md（PR 1）
+ * 仕様: docs/specs/2026-12-30-staged-publish.md（PR 1・PR 3）
  */
 
 export type ParticipantsViewInput = {
@@ -17,10 +17,20 @@ export type ParticipantsViewInput = {
     playerNumber: number;
     teamId: string | null;
     divisionId: string | null;
+    /** 選手.csv に書いた順。前に取り込んだ大会は null。 */
+    rosterOrder: number | null;
+    levelComment: string | null;
+    enthusiasm: string | null;
   }[];
 };
 
-export type ParticipantPerson = { id: string; name: string };
+export type ParticipantPerson = {
+  id: string;
+  name: string;
+  /** 自己紹介。書いていなければ null。 */
+  levelComment: string | null;
+  enthusiasm: string | null;
+};
 
 /** 1 つの部のまとまり。部が空の人は divisionId も classLabel も null（「部未定」）。 */
 export type ParticipantSection = {
@@ -45,6 +55,7 @@ export type ParticipantsView = {
   /** 一覧に出る人の数。 */
   total: number;
   teams: { id: string; teamNumber: number; name: string }[];
+  /** 一覧に出る人の誰にも部が付いていなければ空（部の札も絞り込みも出さない）。 */
   divisions: { id: string; name: string }[];
   groups: ParticipantGroup[];
 };
@@ -57,10 +68,25 @@ export function buildParticipantsView(input: ParticipantsViewInput): Participant
   // チームも部も空の人は、試合に出ない係の人。一覧に出さず、人数にも数えない
   const listed = input.participants
     .filter((person) => person.teamId !== null || person.divisionId !== null)
-    .sort((a, b) => a.playerNumber - b.playerNumber);
+    // 書いた順が空の大会（前に取り込んだもの）は、番号順のまま
+    .sort(
+      (a, b) =>
+        (a.rosterOrder ?? Number.MAX_SAFE_INTEGER) - (b.rosterOrder ?? Number.MAX_SAFE_INTEGER) ||
+        a.playerNumber - b.playerNumber
+    );
+  // 部が決まる前は、チームごとに名前だけを並べる。1 人でも付いたら部ごとの形にする
+  const hasDivisions = listed.some(
+    (person) => person.divisionId !== null && classLabels.has(person.divisionId)
+  );
 
   function sectionsOf(members: typeof listed): ParticipantSection[] {
-    const toPeople = (people: typeof listed) => people.map(({ id, name }) => ({ id, name }));
+    const toPeople = (people: typeof listed) =>
+      people.map(({ id, name, levelComment, enthusiasm }) => ({
+        id,
+        name,
+        levelComment,
+        enthusiasm,
+      }));
     const sections: ParticipantSection[] = divisions.map((division) => ({
       divisionId: division.id,
       divisionName: division.name,
@@ -99,7 +125,7 @@ export function buildParticipantsView(input: ParticipantsViewInput): Participant
   return {
     total: listed.length,
     teams: teams.map(({ id, teamNumber, name }) => ({ id, teamNumber, name })),
-    divisions: divisions.map(({ id, name }) => ({ id, name })),
+    divisions: hasDivisions ? divisions.map(({ id, name }) => ({ id, name })) : [],
     groups,
   };
 }

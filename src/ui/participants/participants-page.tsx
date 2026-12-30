@@ -11,14 +11,15 @@ import {
   type ShownGroup,
   type ShownSection,
 } from '@/ui/participants/filter-participants';
+import { PersonRow } from '@/ui/participants/person-row';
 import { ParticipantsSubtitle } from '@/ui/participants/participants-subtitle';
 import type { ParticipantsView } from '@/usecases/build-participants-view';
 
 /**
- * 参加者一覧。見るだけの画面（名前を押しても何も起きない）。
+ * 参加者一覧。見るだけの画面。自己紹介を書いた人は、名前を押すと下に開く。
  * 長い名前の人が多いので 1 人 1 行で、省略せず折り返す。
  *
- * 仕様: docs/specs/2026-12-30-staged-publish.md（PR 1）
+ * 仕様: docs/specs/2026-12-30-staged-publish.md（PR 1・PR 3）
  */
 export function ParticipantsPage({
   view,
@@ -30,6 +31,14 @@ export function ParticipantsPage({
 }) {
   const [filter, setFilter] = useState(NO_FILTER);
   const result = filterParticipants(view.groups, filter);
+  // 開いている人はここで覚える。行の側で持つと、絞り込みで行が消えたときに閉じてしまう
+  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
+  const toggleOpen = (id: string) =>
+    setOpenIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   return (
     <main className="mx-auto max-w-md px-3 pt-1 pb-4">
@@ -102,6 +111,9 @@ export function ParticipantsPage({
                 key={group.teamId ?? 'no-team'}
                 group={group}
                 searching={result.searching}
+                showDivisions={view.divisions.length > 0}
+                openIds={openIds}
+                onToggle={toggleOpen}
               />
             ))}
           </div>
@@ -153,7 +165,15 @@ function FilterButtons({
   );
 }
 
-function GroupCard({ group, searching }: { group: ShownGroup; searching: boolean }) {
+type RowsProps = {
+  searching: boolean;
+  /** 部が決まる前は、部の札の列を作らない。 */
+  showDivisions: boolean;
+  openIds: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+};
+
+function GroupCard({ group, ...rows }: RowsProps & { group: ShownGroup }) {
   return (
     <section className="court-card rounded-[18px] p-[14px]">
       {group.teamName !== null && (
@@ -175,44 +195,41 @@ function GroupCard({ group, searching }: { group: ShownGroup; searching: boolean
       )}
       <div className="divide-btn-line divide-y">
         {group.sections.map((section) => (
-          <SectionRows
-            key={section.divisionId ?? 'no-division'}
-            section={section}
-            searching={searching}
-          />
+          <SectionRows key={section.divisionId ?? 'no-division'} section={section} {...rows} />
         ))}
       </div>
     </section>
   );
 }
 
-function SectionRows({ section, searching }: { section: ShownSection; searching: boolean }) {
+function SectionRows({
+  section,
+  searching,
+  showDivisions,
+  openIds,
+  onToggle,
+}: RowsProps & { section: ShownSection }) {
   return (
     <div className="flex gap-2">
       {/* 幅は「初級」「１軍」のような全角 2 文字が 1 行に入る広さ。もっと長い部の名前は、名前の列を押し出さずに列の中で折り返す */}
-      <div className="flex w-12 shrink-0 flex-col items-start pt-[10px] [overflow-wrap:anywhere]">
-        {section.classLabel ? (
-          <ClassChip classLabel={section.classLabel} large />
-        ) : (
-          <span className="text-icon-muted text-[11px] font-bold">{section.divisionName}</span>
-        )}
-      </div>
+      {showDivisions && (
+        <div className="flex w-12 shrink-0 flex-col items-start pt-[10px] [overflow-wrap:anywhere]">
+          {section.classLabel ? (
+            <ClassChip classLabel={section.classLabel} large />
+          ) : (
+            <span className="text-icon-muted text-[11px] font-bold">{section.divisionName}</span>
+          )}
+        </div>
+      )}
       <ul className="divide-line min-w-0 flex-1 divide-y">
         {section.people.map((person) => (
-          <li
+          <PersonRow
             key={person.id}
-            data-testid="participant"
-            className={`px-1.5 py-[9px] text-[16px] leading-[24px] font-bold [overflow-wrap:anywhere] ${
-              person.isHit ? 'bg-gold-soft text-gold-ink' : searching ? 'text-icon-muted' : ''
-            }`}
-          >
-            {/* 色だけに頼らず、当たった人は mark で分かるようにする */}
-            {person.isHit ? (
-              <mark className="bg-transparent text-inherit">{person.name}</mark>
-            ) : (
-              person.name
-            )}
-          </li>
+            person={person}
+            searching={searching}
+            open={openIds.has(person.id)}
+            onToggle={onToggle}
+          />
         ))}
       </ul>
     </div>

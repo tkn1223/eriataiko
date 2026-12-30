@@ -54,7 +54,10 @@ beforeAll(async () => {
     { n: 899914, team_id: null, division_id: null },
   ];
   const inserted = await admin.from('participants').insert(
-    rows.map(({ n, team_id, division_id }) => ({
+    rows.map(({ n, team_id, division_id }, index) => ({
+      roster_order: rows.length - index,
+      level_comment: index === 0 ? '週 1 回\n経験 3 年' : null,
+      enthusiasm: index === 0 ? '楽しみます' : null,
       competition_id: competitionId,
       player_id: idOf(n),
       team_id,
@@ -73,6 +76,22 @@ describe('参加者一覧の読み取り', () => {
     expect(data.teams.map((t) => t.name)).toEqual(['あお']);
     expect(data.divisions.map((d) => d.name)).toEqual(['1部']);
     expect(data.participants).toHaveLength(4);
+  });
+
+  test('名簿に書いた順・レベル感・意気込みが読める', async () => {
+    const data = await findParticipantsData(competitionId);
+    const byNumber = new Map(data.participants.map((p) => [p.playerNumber, p]));
+
+    expect(byNumber.get(899911)).toMatchObject({
+      rosterOrder: 4,
+      levelComment: '週 1 回\n経験 3 年',
+      enthusiasm: '楽しみます',
+    });
+    expect(byNumber.get(899914)).toMatchObject({
+      rosterOrder: 1,
+      levelComment: null,
+      enthusiasm: null,
+    });
   });
 
   test('対戦表に出す人数は、一覧と同じ数え方（チームも部も空の人は数えない）', async () => {

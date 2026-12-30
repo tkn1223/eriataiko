@@ -19,7 +19,16 @@ function person(
   teamId: string | null,
   divisionId: string | null
 ) {
-  return { id: `p-${name}`, name, playerNumber, teamId, divisionId };
+  return {
+    id: `p-${name}`,
+    name,
+    playerNumber,
+    teamId,
+    divisionId,
+    rosterOrder: null as number | null,
+    levelComment: null as string | null,
+    enthusiasm: null as string | null,
+  };
 }
 
 function build(overrides: Partial<ParticipantsViewInput> = {}) {
@@ -119,5 +128,56 @@ describe('buildParticipantsView', () => {
   test('1 人もいなければ、まとまりは無い', () => {
     expect(build().groups).toEqual([]);
     expect(build().total).toBe(0);
+  });
+});
+
+/** 仕様: docs/specs/2026-12-30-staged-publish.md（PR 3） */
+describe('buildParticipantsView（部が決まる前・書いた順・自己紹介）', () => {
+  const listed = (name: string, playerNumber: number, rosterOrder: number | null) => ({
+    ...person(name, playerNumber, 't1', 'd1'),
+    rosterOrder,
+  });
+
+  test('並びが選手.csv に書いた順になる（番号順ではない）', () => {
+    const view = build({
+      participants: [listed('三', 1, 3), listed('一', 3, 1), listed('二', 2, 2)],
+    });
+
+    expect(outline(view)).toEqual([['あおぞら', [['1部', ['一', '二', '三']]]]]);
+  });
+
+  test('書いた順が空の、前に取り込んだ大会は番号順', () => {
+    const view = build({ participants: [listed('後', 2, null), listed('先', 1, null)] });
+
+    expect(outline(view)).toEqual([['あおぞら', [['1部', ['先', '後']]]]]);
+  });
+
+  test('誰にも部が付いていないと、部の絞り込みの選択肢を返さない', () => {
+    const view = build({
+      participants: [person('あ', 1, 't1', null), person('係', 2, null, null)],
+    });
+
+    expect(view.divisions).toEqual([]);
+  });
+
+  test('1 人でも部が付いたら、部の選択肢を全部返す', () => {
+    const view = build({
+      participants: [person('あ', 1, 't1', null), person('い', 2, 't1', 'd1')],
+    });
+
+    expect(view.divisions.map((d) => d.name)).toEqual(['1部', '2部']);
+  });
+
+  test('レベル感と意気込みを人に付けて返す', () => {
+    const view = build({
+      participants: [{ ...person('あ', 1, 't1', 'd1'), levelComment: '週 1 回', enthusiasm: null }],
+    });
+
+    expect(view.groups[0].sections[0].people[0]).toEqual({
+      id: 'p-あ',
+      name: 'あ',
+      levelComment: '週 1 回',
+      enthusiasm: null,
+    });
   });
 });

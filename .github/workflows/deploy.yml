@@ -4,7 +4,7 @@ name: 公開する
 #
 #   Actions の画面 → 左の「公開する」→ Run workflow → 押すだけ
 #
-# 選ぶものはありません。**出す先は枝で決まります。**
+# **出す先は選べません。枝で決まります。**
 #
 #   main       → 本番（main には PR とテストを通ったものしか入らない）
 #   それ以外   → 確認用
@@ -17,9 +17,10 @@ name: 公開する
 #
 # そのあと**画面テスト（実ブラウザでスマホ幅を測る）をここで 1 回だけ流します**（10 分前後）。
 # PR のたびに流すのは大げさなので、公開の直前だけにしました（ci.yml では流さない）。
-# 落ちたら公開に進みません。
-# **この確認を飛ばす手段は用意しません。** 逃げ道があると、いつか「とりあえず飛ばす」
-# が習慣になります。
+# 落ちたら公開に進みません。急ぐときは、押すときに「画面テストを流す」のチェックを外せます
+# （既定は流す）。外したことは公開の記録に残ります。
+# **「テストが緑か」の確認のほうは、飛ばす手段を用意しません。** 逃げ道があると、いつか
+# 「とりあえず飛ばす」が習慣になります。
 #
 # Vercel の自動デプロイは vercel.json で切ってあります（切らないと二重に公開される）。
 #
@@ -36,6 +37,11 @@ name: 公開する
 
 on:
   workflow_dispatch:
+    inputs:
+      run_e2e:
+        description: 画面テストを流す（10 分前後。外すとすぐ公開に進む）
+        type: boolean
+        default: true
 
 # 公開の途中で打ち切ると中途半端な状態になるので、キャンセルしない。
 concurrency:
@@ -117,9 +123,15 @@ jobs:
             exit 1
           fi
 
-      - name: 画面テストを流すと知らせる
+      - name: 画面テストを流すかどうか知らせる
+        env:
+          RUN_E2E: ${{ inputs.run_e2e }}
         run: |
-          echo "公開の前に画面テストを流します（10 分前後）。落ちたら公開しません。" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$RUN_E2E" = true ]; then
+            echo "公開の前に画面テストを流します（10 分前後）。落ちたら公開しません。" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "**画面テストを流さずに公開します。** 公開したあと、スマホで一通り触って確かめてください。" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Node を用意する
         uses: actions/setup-node@v4
@@ -131,14 +143,17 @@ jobs:
         run: npm ci
 
       - name: DB を起動する
+        if: inputs.run_e2e
         # 画面テストは手元と同じく、使い捨ての DB（見本データ入り）に対して流す。
         # 本番の DB には触らない。
         run: npx supabase start
 
       - name: DB の接続情報を .env.test に書き直す
+        if: inputs.run_e2e
         run: npm run test:env
 
       - name: 日本語フォントを入れる
+        if: inputs.run_e2e
         # **画面テストの命綱。** 下の「画面テスト」は 390px で崩れていないかを
         # 数値で測る。日本語の字形が変われば文字幅も変わり、測定が意味を失う。
         #
@@ -160,11 +175,13 @@ jobs:
           echo "日本語に使われるフォント: $(fc-match -f '%{family}' 'Noto Sans JP')"
 
       - name: ブラウザを入れる
+        if: inputs.run_e2e
         # `--with-deps` は付けない。あれは OS の部品を Ubuntu の配布サーバーから取りに行くが、
         # ubuntu-latest には最初から入っている。足りない日本語フォントは上の手順で npm から入れている。
         run: npx playwright install chromium
 
       - name: 画面テスト
+        if: inputs.run_e2e
         # スマホ幅（390px）で崩れていないか、入場からの流れが動くかを実際に確かめる。
         run: |
           if ! npm run test:e2e; then

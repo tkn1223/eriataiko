@@ -16,8 +16,8 @@ test('/manifest.webmanifest が読め、名前・短い名前・全画面表示�
   expect(response.ok()).toBe(true);
   const manifest = await response.json();
 
-  expect(manifest.name).toBe('バドミントン大会 進行管理');
-  expect(manifest.short_name).toBe('大会進行');
+  expect(manifest.name).toBe('エリア対抗');
+  expect(manifest.short_name).toBe('エリア対抗');
   expect(manifest.display).toBe('standalone');
   const sizes = manifest.icons.map((icon: { sizes: string }) => icon.sizes);
   expect(sizes).toEqual(expect.arrayContaining(['192x192', '512x512']));

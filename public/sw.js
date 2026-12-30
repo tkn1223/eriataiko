@@ -17,7 +17,7 @@ self.addEventListener('push', (event) => {
   } catch {
     payload = {};
   }
-  const title = payload.title || '大会進行';
+  const title = payload.title || 'エリア対抗';
   event.waitUntil(
     self.registration.showNotification(title, {
       body: payload.body || '',

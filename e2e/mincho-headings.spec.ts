@@ -3,7 +3,7 @@ import { enterAsPlayer } from './helpers/enter';
 
 /**
  * 見出しの字体（2026-11-29 yosuke さん「決勝トーナメントの字体を全ページに」）。
- * まとまりの見出しは明朝の太字＋右に細い線、カードの「コートN」と myページの名前は明朝の太字。
+ * まとまりの見出しは明朝の太字＋右に細い線、カードの「Aコート」と myページの名前は明朝の太字。
  * 字体は画面で測るしかないので e2e で確かめる。
  */
 
@@ -20,25 +20,25 @@ test.beforeEach(async ({ page }) => {
   await enterAsPlayer(page, '愛知南', 'たろう');
 });
 
-test('試合速報: カードの「コートN」が明朝', async ({ page }) => {
+test('試合速報: カードの「Aコート」が明朝', async ({ page }) => {
   await page.goto('/courts');
-  const courtName = page.getByText('コート1', { exact: true }).first();
+  const courtName = page.getByText('Aコート', { exact: true }).first();
   expect(await fontFamilyOf(courtName)).toMatch(/Mincho/);
 });
 
-test('進行表: カードの「コートN」と、見出し「コート未定」が明朝。「コート未定」は右に線', async ({
+test('進行表: カードの「Aコート」と、見出し「コート未定」が明朝。「コート未定」は右に線', async ({
   page,
 }) => {
   await page.goto('/matches');
-  expect(await fontFamilyOf(page.getByText('コート1', { exact: true }).first())).toMatch(/Mincho/);
+  expect(await fontFamilyOf(page.getByText('Aコート', { exact: true }).first())).toMatch(/Mincho/);
   const undecided = page.getByRole('heading', { name: 'コート未定' });
   expect(await fontFamilyOf(undecided)).toMatch(/Mincho/);
   expect(await hasLineAfter(undecided)).toBe(true);
 });
 
-test('対戦表: 見出し「予選リーグ表」「順位表（暫定）」が明朝で、右に線', async ({ page }) => {
+test('対戦表: 見出し「予選リーグの表」「順位表（暫定）」が明朝で、右に線', async ({ page }) => {
   await page.goto('/bracket');
-  for (const name of ['予選リーグ表', '順位表（暫定）']) {
+  for (const name of ['予選リーグの表', '順位表（暫定）']) {
     const heading = page.getByRole('heading', { name });
     expect(await fontFamilyOf(heading)).toMatch(/Mincho/);
     expect(await hasLineAfter(heading)).toBe(true);

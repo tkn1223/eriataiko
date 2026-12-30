@@ -61,6 +61,7 @@ export default async function MePage() {
           profile: data.profile,
           divisions: data.divisions,
           matches: data.matches,
+          refereeDuties: data.refereeDuties,
         });
       }
     }
@@ -92,6 +93,7 @@ export default async function MePage() {
       record={view.record}
       remainingCount={view.remainingCount}
       matches={view.matches}
+      refereeDuties={view.refereeDuties}
     />
   );
 }

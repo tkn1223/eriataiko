@@ -181,6 +181,7 @@ competitions  大会 ──┬── divisions   部（1部 / 2部 / 3部）
                            └── matchups        対戦（チームA 対 チームB）
                                  └── matches      試合
                                        ├── match_players  出場者（片側 2 人）
+                                       ├── match_referees 審判（主審・線審）
                                        └── game_scores    ゲームごとの得点
 
 players  人（大会をまたぐ。番号で見分ける）── participants から参照
@@ -198,6 +199,7 @@ players  人（大会をまたぐ。番号で見分ける）── participants 
 | `matchups` | 対戦。決勝は「予選1位」の空枠で先に作れる | 誰でも | サーバーだけ |
 | `matches` | 試合。**何点先取かは持たない**（下を読むこと） | 誰でも | サーバーだけ |
 | `match_players` | 出場者。ダブルスなので片側 2 行 | 誰でも | サーバーだけ |
+| `match_referees` | 審判。主審と線審が 1 人ずつまで | 誰でも | サーバーだけ |
 | `game_scores` | ゲームごとの得点。「＋1」のたびに更新 | 誰でも | サーバーだけ |
 | `write_logs` | 誰が何をしたかの記録 | **誰も読めない** | サーバーだけ |
 

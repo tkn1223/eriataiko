@@ -6,6 +6,8 @@ import { BottomSheet } from '@/ui/components/bottom-sheet';
 import { RetiredNote } from '@/ui/components/retired-note';
 
 type Props = {
+  /** 開いた対戦の段の名前。 */
+  stageName: string;
   card: LeagueCard | null;
   teams: Team[];
   /** 自分のチームの番号。いれば結果の箱で「自分のチーム」を添える。 */
@@ -44,9 +46,9 @@ function verdictOf(card: LeagueCard, teams: Team[]): string | null {
 
 /**
  * 星取表のマスを押したときに下から出る詳細シート。
- * 背景の暗い部分・「閉じる」・「予選リーグ表に戻る」・Esc のどれでも閉じる。
+ * 背景の暗い部分・「閉じる」・「◯◯の表に戻る」・Esc のどれでも閉じる。
  */
-export function CardDetailSheet({ card, teams, selfTeamNumber, onClose }: Props) {
+export function CardDetailSheet({ stageName, card, teams, selfTeamNumber, onClose }: Props) {
   if (!card) return null;
 
   const verdict = verdictOf(card, teams);
@@ -58,7 +60,7 @@ export function CardDetailSheet({ card, teams, selfTeamNumber, onClose }: Props)
       onClose={onClose}
       header={
         <h2 id="card-detail-title" className="text-[15px] font-black">
-          予選リーグ・対戦詳細
+          {stageName}・対戦詳細
         </h2>
       }
     >
@@ -101,7 +103,7 @@ export function CardDetailSheet({ card, teams, selfTeamNumber, onClose }: Props)
         onClick={onClose}
         className="btn-end mt-3 h-12 w-full rounded-xl text-[14px] font-bold"
       >
-        予選リーグ表に戻る
+        {stageName}の表に戻る
       </button>
     </BottomSheet>
   );

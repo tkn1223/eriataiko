@@ -96,7 +96,7 @@ describe('1d 試合中の詳しい画面', () => {
   test('［コートNの試合速報を開く］が出て、押すと試合速報のそのコート（/courts#court-N）へ移る', () => {
     renderDetail('m-3');
 
-    expect(screen.getByRole('link', { name: 'コート1の試合速報を開く' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Aコートの試合速報を開く' })).toHaveAttribute(
       'href',
       '/courts#court-1'
     );
@@ -105,7 +105,7 @@ describe('1d 試合中の詳しい画面', () => {
   test('見出し・状態の札・部と回戦とゲーム制の札が出る', () => {
     renderDetail('m-3');
 
-    expect(screen.getByRole('heading', { name: 'コート1 ・ 3試合目' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Aコート ・ 3試合目' })).toBeInTheDocument();
     expect(screen.getByTestId('court-status')).toHaveTextContent('試合中');
     expect(screen.getByText('1部')).toBeInTheDocument();
     expect(screen.getByText('3ゲーム制')).toBeInTheDocument();
@@ -128,14 +128,14 @@ describe('1d 試合中の詳しい画面', () => {
     renderDetail('m-4', { canCorrect: true });
 
     expect(within(screen.getByTestId('team-panel-A')).getByText('0')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'コート1の試合速報を開く' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Aコートの試合速報を開く' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /得点を訂正する/ })).not.toBeInTheDocument();
   });
 
-  test('「‹ コート1」で、そのコートの全試合へ戻れる', () => {
+  test('「‹ Aコート」で、そのコートの全試合へ戻れる', () => {
     renderDetail('m-3');
 
-    expect(screen.getByRole('link', { name: 'コート1' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Aコート' })).toHaveAttribute(
       'href',
       '/matches?court=1'
     );
@@ -214,13 +214,10 @@ describe('1e 終わった試合の詳しい画面', () => {
     expect(screen.queryByRole('link', { name: /得点を訂正する/ })).not.toBeInTheDocument();
   });
 
-  test('［予選リーグ表で見る ›］が出る', () => {
+  test('［対戦表で見る ›］が出る', () => {
     renderDetail('m-2');
 
-    expect(screen.getByRole('link', { name: /予選リーグ表で見る/ })).toHaveAttribute(
-      'href',
-      '/bracket'
-    );
+    expect(screen.getByRole('link', { name: /対戦表で見る/ })).toHaveAttribute('href', '/bracket');
   });
 
   test('押すところは 44px 以上の高さ', () => {
@@ -229,9 +226,7 @@ describe('1e 終わった試合の詳しい画面', () => {
     expect(screen.getByRole('link', { name: /得点を訂正する/ }).className).toMatch(
       /min-h-\[46px\]/
     );
-    expect(screen.getByRole('link', { name: /予選リーグ表で見る/ }).className).toMatch(
-      /min-h-\[46px\]/
-    );
+    expect(screen.getByRole('link', { name: /対戦表で見る/ }).className).toMatch(/min-h-\[46px\]/);
   });
 });
 
@@ -242,7 +237,7 @@ describe('2c 訂正のあと', () => {
   test('上に緑の帯「訂正しました」が出る。出ていないときは出ない', () => {
     const { unmount } = renderDetail('m-2', { corrected: 2 });
     expect(screen.getByRole('status')).toHaveTextContent('訂正しました');
-    expect(screen.getByRole('status')).toHaveTextContent('予選リーグ表・順位も更新済み');
+    expect(screen.getByRole('status')).toHaveTextContent('対戦表・順位も更新済み');
     unmount();
 
     renderDetail('m-2');
@@ -271,5 +266,29 @@ describe('見つからないとき', () => {
     renderDetail('no-such-match');
 
     expect(screen.getByText('その試合は見つかりませんでした')).toBeInTheDocument();
+  });
+});
+
+describe('審判（仕様 2026-12-30-fifth-rules.md）', () => {
+  const withReferees = board.map((match) => ({
+    ...match,
+    referees: { umpire: 'しゅしん', lineJudge: 'せんしん' },
+  }));
+
+  test.each([
+    ['これから', 'm-4'],
+    ['試合中', 'm-3'],
+    ['終わった', 'm-1'],
+  ])('%s試合の詳しい画面に、主審と線審が分かれて出る', (_, matchId) => {
+    renderDetail(matchId, { board: withReferees });
+
+    expect(screen.getByText('主審 しゅしん')).toBeInTheDocument();
+    expect(screen.getByText('線審 せんしん')).toBeInTheDocument();
+  });
+
+  test('審判の無い試合には出ない', () => {
+    renderDetail('m-4');
+
+    expect(screen.queryByText(/主審|線審/)).not.toBeInTheDocument();
   });
 });

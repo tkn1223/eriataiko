@@ -183,6 +183,45 @@ export type Database = {
           },
         ];
       };
+      match_referees: {
+        Row: {
+          created_at: string;
+          id: string;
+          match_id: string;
+          participant_id: string;
+          role: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          match_id: string;
+          participant_id: string;
+          role: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          match_id?: string;
+          participant_id?: string;
+          role?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'match_referees_match_id_fkey';
+            columns: ['match_id'];
+            isOneToOne: false;
+            referencedRelation: 'matches';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'match_referees_participant_id_fkey';
+            columns: ['participant_id'];
+            isOneToOne: false;
+            referencedRelation: 'participants';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       match_settings: {
         Row: {
           created_at: string;

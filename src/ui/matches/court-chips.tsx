@@ -1,5 +1,6 @@
 'use client';
 
+import { courtLetter, courtName } from '@/domain/court-name';
 import type { CourtStatus } from '@/ui/matches/court-summary';
 
 /**
@@ -51,7 +52,7 @@ function CourtChip({
   return (
     <button
       type="button"
-      aria-label={`コート${item.courtNumber} ${STATUS_LABELS[item.status]}`}
+      aria-label={`${courtName(item.courtNumber)} ${STATUS_LABELS[item.status]}`}
       aria-current={active ? 'true' : undefined}
       onClick={() => onSelect(item.courtNumber)}
       className="relative h-[62px] w-11 shrink-0 rounded-lg"
@@ -74,7 +75,7 @@ function CourtChip({
         className="tabular absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-1 text-[16px] leading-none font-black"
         style={{ background: palette.floor, color: palette.number }}
       >
-        {item.courtNumber}
+        {courtLetter(item.courtNumber)}
       </span>
       <span
         aria-hidden="true"

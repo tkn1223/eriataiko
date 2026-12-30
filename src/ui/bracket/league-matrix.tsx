@@ -4,7 +4,10 @@ import { teamBgClass } from '@/domain/class-labels';
 import type { LeagueCard, Team } from '@/ui/bracket/types';
 
 type Props = {
+  /** 段の名前。見出し「◯◯の表」に使う。 */
+  stageName: string;
   teams: Team[];
+  /** その段の対戦だけ（同じ 2 チームの対戦がほかの段にもあるので、混ぜて渡さない）。 */
   cards: LeagueCard[];
   onSelectCard: (card: LeagueCard) => void;
   /** 自分のチームの番号。チームに入っていない人（観戦者など）は無い。 */
@@ -20,18 +23,25 @@ function findCard(cards: LeagueCard[], a: number, b: number) {
 }
 
 /**
- * 予選リーグの 4×4 星取表。
+ * 総当たりの段 1 つぶんの 4×4 星取表。
  *
  * 行・列とも同じチーム順で並べ、行チームから見た結果（勝ち/負け/引き分け/進行中/未実施）を
  * マスに出す。対戦が無い組み合わせは「－」、同じチーム同士は斜めの縞（押せない）。
  * 列の幅は表を等分する（table-fixed）。375px でも 4 チーム分が横に動かさずに収まるように、
  * 横に動かす枠は作らない。
  */
-export function LeagueMatrix({ teams, cards, onSelectCard, selfTeamNumber, selfTeamName }: Props) {
+export function LeagueMatrix({
+  stageName,
+  teams,
+  cards,
+  onSelectCard,
+  selfTeamNumber,
+  selfTeamName,
+}: Props) {
   return (
     <section className="court-card mb-3 rounded-[18px] p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="section-title flex-1 text-[18px]">予選リーグ表</h2>
+        <h2 className="section-title flex-1 text-[18px]">{stageName}の表</h2>
         {selfTeamName !== undefined && (
           <span className="text-gold-ink bg-gold-soft border-gold-mine rounded-md border px-2 py-[5px] text-[11px] font-bold">
             自分：{selfTeamName}

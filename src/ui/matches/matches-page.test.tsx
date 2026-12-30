@@ -172,7 +172,7 @@ describe('1a 全コート', () => {
     window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
     renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: /^コート2 \S+$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Bコート \S+$/ }));
 
     expect(scrollIntoView).toHaveBeenCalled();
     expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById('matches-court-2'));
@@ -182,7 +182,7 @@ describe('1a 全コート', () => {
     renderPage();
 
     const chips = screen.getAllByRole('button', {
-      name: /^コート\d (試合中|呼出中|全試合終了)$/,
+      name: /^[A-J]コート (試合中|呼出中|全試合終了)$/,
     });
     expect(chips).toHaveLength(2);
   });
@@ -232,11 +232,11 @@ describe('1b コートの全試合', () => {
   test('札で隣のコートへ移れる。開いているコートの札には現在地の印が付く', () => {
     renderPage({ initialCourt: 1 });
 
-    expect(screen.getByRole('button', { name: /^コート1/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^Aコート/ })).toHaveAttribute(
       'aria-current',
       'true'
     );
-    fireEvent.click(screen.getByRole('button', { name: /^コート2/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Bコート/ }));
 
     expect(screen.getByTestId('match-row-c2-2')).toBeInTheDocument();
     expect(window.location.search).toBe('?court=2');
@@ -274,7 +274,7 @@ describe('1c 探す', () => {
 
     expect(screen.getByRole('heading', { name: 'これから' })).toBeInTheDocument();
     const row = screen.getByTestId('match-row-c2-2');
-    expect(within(row).getByText('コート2')).toBeInTheDocument();
+    expect(within(row).getByText('Bコート')).toBeInTheDocument();
   });
 
   test('当たる試合が無いときは、日本語でそう出る', () => {

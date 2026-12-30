@@ -44,6 +44,17 @@ export function MineDot() {
   return <span role="img" aria-label="あなた" className="bg-gold size-1.5 shrink-0 rounded-full" />;
 }
 
+/** 審判の名前の 1 行「審判 ◯◯・◯◯」。審判の無い試合には何も出さない。 */
+export function RefereeLine({ match }: { match: BoardMatch }) {
+  const names = [match.referees?.umpire, match.referees?.lineJudge].filter(Boolean);
+  if (names.length === 0) return null;
+  return (
+    <span className="truncate text-[11.5px] font-semibold text-[#666]">
+      {`審判 ${names.join('・')}`}
+    </span>
+  );
+}
+
 /** 棄権の札。myページの棄権と同じ濃い金。 */
 export function RetiredBadge() {
   return (

@@ -24,7 +24,7 @@ export function KoBracket({ data, selfTeamNumber }: Props) {
       <section className="court-card rounded-[18px] px-3 pt-3.5 pb-4">
         {!data.leagueFinished && (
           <p className="text-muted-ink mb-2.5 px-0.5 text-[12px] font-bold">
-            組み合わせは予選リーグ終了後に確定します
+            組み合わせは{data.leagueName}終了後に確定します
           </p>
         )}
 

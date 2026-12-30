@@ -44,6 +44,13 @@ function cell(page: Page, rowTeam: string, columnTeam: string) {
   return page.getByRole('button', { name: `${rowTeam} 対 ${columnTeam} の対戦` });
 }
 
+/** 対戦表を開いて、予選リーグの表にする（見本は準決勝が試合中なので、最初は決勝トーナメントが開く）。 */
+async function openLeagueTable(page: Page) {
+  await page.goto('/bracket');
+  await page.getByRole('button', { name: '予選リーグ' }).click();
+  await expect(page.getByRole('heading', { name: '予選リーグの表' })).toBeVisible();
+}
+
 async function openTournamentTab(page: Page) {
   await page.getByRole('button', { name: '決勝トーナメント' }).click();
 }
@@ -59,9 +66,11 @@ test('「予選リーグ」「決勝トーナメント」の切り替えが出�
 }) => {
   await page.goto('/bracket');
 
-  await expect(page.getByText('順位表（暫定）')).toBeVisible();
-
-  await openTournamentTab(page);
+  // 準決勝が始まっているので、最初に開くのは決勝トーナメント（始まっている段のうち、いちばん後ろ）
+  await expect(page.getByRole('button', { name: '決勝トーナメント' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
   await expect(page.getByText('順位表（暫定）')).toHaveCount(0);
   await expect(page.getByText('3位決定戦', { exact: true })).toBeVisible();
 
@@ -72,7 +81,7 @@ test('「予選リーグ」「決勝トーナメント」の切り替えが出�
 test('予選リーグに本物のチーム名が出て、見本の名前は出ない。自分同士のマスは空', async ({
   page,
 }) => {
-  await page.goto('/bracket');
+  await openLeagueTable(page);
 
   await expect(cell(page, nan, chuo)).toBeVisible();
   await expect(cell(page, nan, nan)).toHaveCount(0);
@@ -85,7 +94,7 @@ test.describe('星取表のマス', () => {
   test('終わった対戦は、勝ちなら ○・負けなら ● と、行チームから見た勝ち試合数が出る', async ({
     page,
   }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     await expect(cell(page, hoku, sei)).toContainText('○');
     await expect(cell(page, hoku, sei)).toContainText('2-0');
@@ -98,7 +107,7 @@ test.describe('星取表のマス', () => {
   });
 
   test('勝ち試合数が同じ終わった対戦は、△（引き分け）が出る', async ({ page }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     for (const [row, column] of [
       [nan, hoku],
@@ -112,14 +121,14 @@ test.describe('星取表のマス', () => {
   });
 
   test('一部だけ終わった対戦は「試合中」と、終わった試合の勝ち数が出る', async ({ page }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     await expect(cell(page, chuo, sei)).toContainText('試合中');
     await expect(cell(page, chuo, sei)).toContainText('1-0');
   });
 
   test('試合が 1 つも始まっていない対戦は「未」が出て、数字は出ない', async ({ page }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     await expect(cell(page, chuo, hoku)).toContainText('未');
     await expect(cell(page, chuo, hoku)).not.toContainText(/\d-\d/);
@@ -128,7 +137,7 @@ test.describe('星取表のマス', () => {
   test('星取表の下に凡例「○ 勝ち ● 負け △ 引き分け 未 未実施」と数字の説明が出る', async ({
     page,
   }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     await expect(page.getByText('○ 勝ち ● 負け △ 引き分け 未 未実施')).toBeVisible();
     await expect(page.getByText('数字は、対戦内の勝ち試合数です。')).toBeVisible();
@@ -137,7 +146,7 @@ test.describe('星取表のマス', () => {
   test('上の帯の小見出しに「対戦表 ・ 予選リーグ <終了>/<全部> 対戦終了」が、本物の対戦の数どおりに出る。本文に大きな「対戦表」の見出しと「対戦中」の文字は無い', async ({
     page,
   }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     // seed の予選 6 対戦のうち、終わっているのは 愛知北-愛知西・愛知南-愛知北・愛知南-愛知西 の 3 つ
     await expect(page.getByText(/対戦表 ・ 予選リーグ 3\/6 対戦終了/)).toBeVisible();
@@ -148,12 +157,12 @@ test.describe('星取表のマス', () => {
   test('選手として入った人には「自分：チーム名」の札と、星取表の「自分」が出る。観戦者には出ない', async ({
     page,
   }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
     await expect(page.getByText(/自分：/)).toHaveCount(0);
     await expect(page.getByRole('rowheader', { name: /自分/ })).toHaveCount(0);
 
     await enterAsPlayer(page, hoku, 'なかむら');
-    await page.goto('/bracket');
+    await openLeagueTable(page);
     await expect(page.getByText(`自分：${hoku}`)).toBeVisible();
     await expect(page.getByRole('rowheader', { name: /自分/ })).toHaveCount(1);
     await expect(page.getByRole('rowheader', { name: new RegExp(`${hoku}.*自分`) })).toBeVisible();
@@ -164,7 +173,7 @@ test.describe('順位表', () => {
   test('終わった対戦だけで数えた勝敗が出る（引き分けがあるチームだけ「◯分」が付く）', async ({
     page,
   }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     // 愛知北: 西に 2-0 で勝ち、愛知南とは引き分け。愛知西: 北に負け、南に勝ち
     await expect(page.getByTestId(`standing-row-${STANDING_ROW.hoku}`)).toContainText('1勝0敗1分');
@@ -175,7 +184,7 @@ test.describe('順位表', () => {
   test('勝ち数 → ゲーム → 得失点 の順に並ぶ（愛知北・愛知西が 1 勝で並び、ゲームの差で愛知北が上）', async ({
     page,
   }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     expect(await standingRowTestIds(page)).toEqual([
       `standing-row-${STANDING_ROW.hoku}`,
@@ -186,7 +195,7 @@ test.describe('順位表', () => {
   });
 
   test('順位表の下に「順位は 勝敗 → ゲーム → 得失点 の順で決定」が出る', async ({ page }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     await expect(page.getByText('順位表（暫定）')).toBeVisible();
     await expect(page.getByText('順位は 勝敗 → ゲーム → 得失点 の順で決定')).toBeVisible();
@@ -195,7 +204,7 @@ test.describe('順位表', () => {
   test('選手として入った人のチームの行だけが強調される', async ({ page }) => {
     // 愛知北のなかむら（#9）
     await enterAsPlayer(page, hoku, 'なかむら');
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     await expect(page.getByTestId(`standing-row-${STANDING_ROW.hoku}`)).toHaveClass(/bg-self-row/);
     for (const other of [STANDING_ROW.nan, STANDING_ROW.chuo, STANDING_ROW.sei]) {
@@ -204,7 +213,7 @@ test.describe('順位表', () => {
   });
 
   test('観戦者ではどの行も強調されない', async ({ page }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     for (const teamNumber of Object.values(STANDING_ROW)) {
       await expect(page.getByTestId(`standing-row-${teamNumber}`)).not.toHaveClass(/bg-self-row/);
@@ -224,7 +233,7 @@ test.describe('棄権で終わった試合', () => {
   test('相手（愛知西）の勝ちに数え、詳細に「（◯◯ 棄権）」が出る。ゲーム数は点数のまま', async ({
     page,
   }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     // 2 試合のうち 1 試合が愛知西の勝ちになるので、2-0 ではなく 1-1（引き分け）
     await cell(page, hoku, sei).click();
@@ -242,7 +251,7 @@ test.describe('対戦の詳細', () => {
   test('マスを押すと詳細が下から出て、部・両ペアの名前・ゲーム数が並ぶ。「閉じる」で閉じる', async ({
     page,
   }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     await cell(page, hoku, sei).click();
 
@@ -263,18 +272,18 @@ test.describe('対戦の詳細', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('「予選リーグ表に戻る」でも閉じる', async ({ page }) => {
-    await page.goto('/bracket');
+  test('「予選リーグの表に戻る」でも閉じる', async ({ page }) => {
+    await openLeagueTable(page);
     await cell(page, hoku, sei).click();
 
-    await page.getByRole('button', { name: '予選リーグ表に戻る' }).click();
+    await page.getByRole('button', { name: '予選リーグの表に戻る' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   test('試合が 1 つも始まっていない対戦の詳細を開いても、見出しにスコアは出ない', async ({
     page,
   }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     await cell(page, chuo, hoku).click();
 
@@ -370,7 +379,7 @@ test.describe('終わった決勝の対戦があるとき', () => {
   test('決勝の対戦が終わっていても、予選の順位表の数字も並びも変わらない（#62）', async ({
     page,
   }) => {
-    await page.goto('/bracket');
+    await openLeagueTable(page);
     const standingsBefore = await page.getByTestId('standings-scroll').innerText();
     const orderBefore = await standingRowTestIds(page);
 
@@ -412,7 +421,7 @@ for (const width of [375, 390]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     const measure = () =>
       page.evaluate(() => ({
@@ -433,7 +442,7 @@ for (const width of [375, 390]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     for (const testId of ['league-matrix-scroll', 'standings-scroll']) {
       const { scrollWidth, clientWidth } = await page
@@ -456,7 +465,7 @@ for (const width of [375, 390]) {
 
   test(`${width}px 幅で、星取表の凡例が枠からはみ出さない`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     for (const text of ['○ 勝ち ● 負け △ 引き分け 未 未実施', '数字は、対戦内の勝ち試合数です。']) {
       const note = page.getByText(text);
@@ -471,11 +480,11 @@ for (const width of [375, 390]) {
     }
   });
 
-  test(`${width}px 幅で、予選リーグ表の上の段のチーム名（色の印＋名前）は、下のマスの真ん中にそろう`, async ({
+  test(`${width}px 幅で、予選リーグの表の上の段のチーム名（色の印＋名前）は、下のマスの真ん中にそろう`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto('/bracket');
+    await openLeagueTable(page);
 
     for (const [rowTeam, columnTeam] of [
       [sei, nan],
@@ -562,7 +571,7 @@ for (const width of [375, 390]) {
   // マイページで実際に文字が消えたことがあるので、幅と高さを実測して見張る
   test(`${width}px 幅で、詳細シートの文字が途中で切れない`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto('/bracket');
+    await openLeagueTable(page);
     await cell(page, hoku, sei).click();
 
     const clipped = await page
@@ -579,7 +588,7 @@ for (const width of [375, 390]) {
 }
 
 test('切り替え・マス・閉じるは、どれも高さ 44px 以上でタップできる', async ({ page }) => {
-  await page.goto('/bracket');
+  await openLeagueTable(page);
 
   for (const name of ['予選リーグ', '決勝トーナメント']) {
     const tabBox = (await page.getByRole('button', { name }).boundingBox())!;
@@ -593,7 +602,7 @@ test('切り替え・マス・閉じるは、どれも高さ 44px 以上でタ�
   const closeBox = (await page.getByRole('button', { name: /閉じる/ }).boundingBox())!;
   expect(closeBox.height).toBeGreaterThanOrEqual(44);
 
-  const backBox = (await page.getByRole('button', { name: '予選リーグ表に戻る' }).boundingBox())!;
+  const backBox = (await page.getByRole('button', { name: '予選リーグの表に戻る' }).boundingBox())!;
   expect(backBox.height).toBeGreaterThanOrEqual(44);
 });
 
@@ -601,7 +610,7 @@ test('詳細を開いている間、暗い部分を指でなぞっても背後�
   page,
   context,
 }) => {
-  await page.goto('/bracket');
+  await openLeagueTable(page);
   // 縦スクロールするのは window ではなく Konsta の Page（.k-page）
   const scroller = page.locator('.k-page');
 
@@ -622,7 +631,7 @@ test('詳細を開いている間、暗い部分を指でなぞっても背後�
 });
 
 test('詳細は、暗い部分を指でタップしても閉じる', async ({ page }) => {
-  await page.goto('/bracket');
+  await openLeagueTable(page);
   await cell(page, hoku, sei).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 

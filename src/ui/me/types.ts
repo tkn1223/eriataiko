@@ -59,3 +59,12 @@ export type MyMatch = {
   courtNumber?: number | null;
   orderInCourt?: number;
 };
+
+/** 自分が審判をする、まだ終わっていない試合。 */
+export type RefereeDuty = {
+  matchId: string;
+  /** 主審（得点を入力する）か、線審か。 */
+  role: 'umpire' | 'line_judge';
+  courtNumber: number | null;
+  orderInCourt: number | null;
+};

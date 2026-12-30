@@ -1,3 +1,4 @@
+import { pickCurrentStage } from '@/domain/current-stage';
 import {
   classLabelsByDivisionId,
   UNKNOWN_CLASS_LABEL,
@@ -208,26 +209,22 @@ export function toCourtMatch(
 /**
  * 「いまの段」のラベルと消化数。**件数だけで決める**（試合の行は見ない）。
  *
- * 段を `sort_order` の大きい順に見て、waiting 以外の試合（終了か進行中）が 1 つでもある
- * 最初の段が「いまの段」。どの段にも無ければ、並び順が最初の段（仕様の「決めたこと」2）。
+ * waiting 以外の試合（終了か進行中）がある段が「始まっている段」（決め方は `pickCurrentStage`。
+ * 仕様の「決めたこと」2）。
  * 「進行中があるか」は、コート用に読んだ live の試合から分かる。
  */
 export function currentStageProgress(
   stages: CourtsViewStageRow[],
   matches: CourtsViewMatchRow[]
 ): { label: string; completedMatches: number; totalMatches: number } {
-  if (stages.length === 0) return { label: '', completedMatches: 0, totalMatches: 0 };
-
-  const sortedAscending = [...stages].sort((a, b) => a.sortOrder - b.sortOrder);
   const stageIdsWithLiveMatch = new Set(
     matches.filter((m) => m.status === 'live').map((m) => m.stageId)
   );
-
-  const currentStage =
-    [...sortedAscending]
-      .reverse()
-      .find((stage) => stage.doneMatches > 0 || stageIdsWithLiveMatch.has(stage.id)) ??
-    sortedAscending[0];
+  const currentStage = pickCurrentStage(
+    stages,
+    (stage) => stage.doneMatches > 0 || stageIdsWithLiveMatch.has(stage.id)
+  );
+  if (!currentStage) return { label: '', completedMatches: 0, totalMatches: 0 };
 
   return {
     label: currentStage.name,

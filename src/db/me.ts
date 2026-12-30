@@ -7,6 +7,7 @@ import type {
   MyPageViewGameScoreRow,
   MyPageViewMatchRow,
   MyPageViewPlayerRow,
+  MyPageViewRefereeRow,
 } from '@/usecases/build-my-page-view';
 
 /**
@@ -37,6 +38,8 @@ export type MyPageData = {
   };
   divisions: MyPageViewDivisionRow[];
   matches: MyPageViewMatchRow[];
+  /** 自分が審判をする試合（終わったものも含む）。 */
+  refereeDuties: MyPageViewRefereeRow[];
 };
 
 type SupabaseReadClient = ReturnType<typeof createSupabaseServerClient>;
@@ -70,9 +73,10 @@ export async function findMyPageData(
   const participant = await findMyParticipant(supabase, competitionId, playerId);
   if (!participant) return null;
 
-  const [divisions, matches] = await Promise.all([
+  const [divisions, matches, refereeDuties] = await Promise.all([
     findDivisions(supabase, competitionId),
     findMyMatches(supabase, participant.id),
+    findMyRefereeDuties(supabase, participant.id),
   ]);
 
   return {
@@ -85,6 +89,7 @@ export async function findMyPageData(
     },
     divisions,
     matches,
+    refereeDuties,
   };
 }
 
@@ -181,6 +186,27 @@ async function findMyMatchIds(
   if (error) throw error;
 
   return [...new Set((data ?? []).map((row) => row.match_id))];
+}
+
+/** 自分が審判をする試合。参加者の id は大会ごとなので、大会での絞り込みは要らない。 */
+async function findMyRefereeDuties(
+  supabase: SupabaseReadClient,
+  myParticipantId: string
+): Promise<MyPageViewRefereeRow[]> {
+  const { data, error } = await supabase
+    .from('match_referees')
+    .select('match_id, role, matches!inner(status, court_number, order_in_court)')
+    .eq('participant_id', myParticipantId)
+    .limit(MAX_MY_MATCHES);
+  if (error) throw error;
+
+  return (data ?? []).map((row) => ({
+    matchId: row.match_id,
+    role: row.role === 'umpire' ? 'umpire' : 'line_judge',
+    status: row.matches.status,
+    courtNumber: row.matches.court_number,
+    orderInCourt: row.matches.order_in_court,
+  }));
 }
 
 type MatchRow = {

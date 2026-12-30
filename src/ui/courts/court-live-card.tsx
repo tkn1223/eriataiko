@@ -1,5 +1,6 @@
 'use client';
 
+import { courtName } from '@/domain/court-name';
 import { useState } from 'react';
 import {
   canFinishMatch,
@@ -430,7 +431,7 @@ function CourtHeader({
     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
       <span aria-hidden="true" />
       <span className="font-mincho text-[26px] font-black tracking-[0.02em]">
-        コート{courtNumber}
+        {courtName(courtNumber)}
       </span>
       <div className="flex flex-col items-center gap-1 justify-self-end">
         {classLabel && <ClassChip classLabel={classLabel} large />}

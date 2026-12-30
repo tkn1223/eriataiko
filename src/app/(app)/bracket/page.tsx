@@ -23,12 +23,12 @@ export const metadata = pageMetadata('bracket');
 const NOT_FOUND_HEADING = '大会の情報が見つかりません';
 const NOT_FOUND_MESSAGE = '運営の方に確認してください。';
 
-/** 予選リーグの対戦がまだ 1 つも登録されていないとき。 */
-const NO_LEAGUE_HEADING = '予選リーグの組み合わせはまだありません';
+/** 総当たりの対戦がまだ 1 つも登録されていないとき。 */
+const NO_LEAGUE_HEADING = '対戦の組み合わせはまだありません';
 const NO_LEAGUE_MESSAGE = '組み合わせが決まるまで、もうしばらくお待ちください。';
 
 /**
- * 「対戦表」画面。予選リーグの星取表・順位表と、決勝トーナメントの勝ち上がり表。
+ * 「対戦表」画面。総当たりの段ごとの星取表・順位表と、（段があれば）決勝トーナメントの勝ち上がり表。
  *
  * 読み取りは `createSupabaseServerClient()`（`src/db/bracket.ts` の中）。
  * 開いたときに 1 回だけ読む。自動では読み直さない
@@ -83,6 +83,8 @@ export default async function Page() {
     <BracketPage
       teams={state.view.teams}
       leagueCards={state.view.leagueCards}
+      stages={state.view.stages}
+      currentStageId={state.view.currentStageId}
       standings={state.view.standings}
       koBracket={state.view.koBracket}
       truncated={state.view.truncated}

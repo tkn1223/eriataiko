@@ -16,7 +16,8 @@ describe('アプリ情報（manifest）', () => {
   });
 
   test('タブの名前と iPhone のホーム画面の名前も「エリア対抗」', () => {
-    expect(metadata.title).toBe('エリア対抗');
+    // 画面ごとの名前は前に付く（「参加者一覧｜エリア対抗」）
+    expect(metadata.title).toEqual({ default: 'エリア対抗', template: '%s｜エリア対抗' });
     expect(metadata.appleWebApp).toMatchObject({ title: 'エリア対抗' });
   });
 

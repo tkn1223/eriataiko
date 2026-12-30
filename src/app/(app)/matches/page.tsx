@@ -5,9 +5,12 @@ import { checkPageAccess } from '@/server/page-access';
 import { matchesLoadFailure } from '@/app/(app)/matches/load-failure';
 import { MatchesPage } from '@/ui/matches/matches-page';
 import { loadMatchesPage } from '@/usecases/load-matches-page';
+import { pageMetadata } from '@/config/page-meta';
 
 // 入場状態（Cookie）を見るので常に動的レンダリング（src/app/(app)/courts/page.tsx と同じ）
 export const dynamic = 'force-dynamic';
+
+export const metadata = pageMetadata('matches');
 
 /**
  * 「進行表」画面。全コートのいま・次（1a）、コートの全試合（1b）、探す（1c）。

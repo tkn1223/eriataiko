@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { loadTestEnv } from '../tests/load-env.mjs';
 import type { Database } from '@/types/database';
 import { enterAsPlayer } from './helpers/enter';
+import { setStandingsReleased } from './helpers/standings-release';
 
 /**
  * 第 5 回の形（総当たりの段が 2 つ・審判・コートは A〜J）の画面確認。
@@ -11,6 +12,7 @@ import { enterAsPlayer } from './helpers/enter';
  * 仕様: docs/specs/2026-12-30-fifth-rules.md
  *
  * seed の大会に「団体戦」の段を足し、終わったら消す（seed の「さとう」が主審）。
+ * 「順位」の公開の状態も切り替えるので、終わったら始める前の状態に戻す。
  */
 
 const env = loadTestEnv();
@@ -211,3 +213,134 @@ for (const width of [375, 390]) {
     });
   });
 }
+
+test.describe('順位の公開', () => {
+  let releasedBefore = false;
+
+  test.beforeAll(async () => {
+    releasedBefore = await setStandingsReleased(false);
+  });
+  test.beforeEach(async ({ page }) => {
+    await setStandingsReleased(false);
+    await enterAsPlayer(page, '愛知南', 'さとう');
+  });
+  test.afterAll(async () => {
+    await setStandingsReleased(releasedBefore);
+  });
+
+  /** 画面の移動で受け取る中身（RSC）。画面に出していないものも、渡していれば入っている。 */
+  const pageData = async (page: Page) =>
+    (await page.request.get('/bracket', { headers: { RSC: '1' } })).text();
+  /** 対戦ごとの勝ち数は、対戦の試合の一覧のすぐ後ろに並ぶ（1 試合ごとの数字とは区別できる）。 */
+  const CARD_TOTAL = /\}\],"gamesWonA"/;
+  const prelimCell = (page: Page) =>
+    page.getByRole('button', { name: '愛知南 対 愛知中央 の対戦' });
+
+  async function openPrelim(page: Page) {
+    await page.goto('/bracket');
+    await page.getByRole('button', { name: '予選リーグ' }).click();
+  }
+
+  /** 進行表をチーム名で探したときの、終わった試合の見出し。 */
+  async function searchTeamDoneHeading(page: Page) {
+    await page.goto('/matches');
+    await page.getByRole('searchbox').fill('愛知南');
+    return page.getByTestId('search-results').getByRole('heading', { name: /^終わった試合/ });
+  }
+
+  async function expectHidden(page: Page) {
+    await openPrelim(page);
+    await expect(page.getByText('順位は閉会式で発表します')).toBeVisible();
+    await expect(page.getByTestId('standings-scroll')).toHaveCount(0);
+    await expect(prelimCell(page)).toHaveText('試合中');
+    await expect(page.getByText(/○ 勝ち/)).toHaveCount(0);
+
+    const data = await pageData(page);
+    expect(data).toContain('gamesWonA'); // 1 試合ごとの数字は渡している
+    expect(data).not.toMatch(CARD_TOTAL);
+    expect(data).not.toMatch(/stageWins|matchWins|totalPoints/);
+
+    await expect(await searchTeamDoneHeading(page)).toHaveText('終わった試合');
+  }
+
+  async function expectPublic(page: Page) {
+    await openPrelim(page);
+    await expect(page.getByRole('heading', { name: '順位表（暫定）' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: `${STAGE_NAME}の勝ち` })).toBeVisible();
+    await expect(prelimCell(page)).toContainText('-');
+    await expect(page.getByText(/○ 勝ち/)).toBeVisible();
+
+    const data = await pageData(page);
+    expect(data).toMatch(CARD_TOTAL);
+    expect(data).toContain('totalPoints');
+
+    await expect(await searchTeamDoneHeading(page)).toHaveText(/終わった試合 ・ \d+勝\d+敗/);
+  }
+
+  test('公開前は順位も対戦の勝ち数も出ず、ページに渡すデータにも入っていない', async ({ page }) => {
+    await expectHidden(page);
+
+    await openPrelim(page);
+    await prelimCell(page).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByTestId('card-result-score')).toHaveText('vs');
+    await expect(sheet.getByText(/の勝利|引き分け/)).toHaveCount(0);
+  });
+
+  test('［管理］で「順位」を公開すると参加者に出て、戻すと消える', async ({ page }) => {
+    const loginAsAdmin = async () => {
+      const response = await page.request.post('/api/admin/session', {
+        data: { passcode: env.ADMIN_PASSCODE },
+      });
+      expect(response.status()).toBe(200);
+    };
+    const toggle = async (confirm: string) => {
+      await loginAsAdmin();
+      await page.goto('/admin/releases');
+      const before = await page.getByRole('switch', { name: '順位' }).getAttribute('aria-checked');
+      await page.getByRole('switch', { name: '順位' }).click();
+      await page.getByRole('button', { name: confirm }).click();
+      await expect(page.getByRole('switch', { name: '順位' })).toHaveAttribute(
+        'aria-checked',
+        before === 'true' ? 'false' : 'true'
+      );
+      // ここから先は参加者として見る
+      await page.context().clearCookies({ name: 'eriataiko_admin' });
+    };
+
+    await expectHidden(page);
+    await toggle('公開する');
+    await expectPublic(page);
+    await toggle('公開前に戻す');
+    await expectHidden(page);
+  });
+
+  for (const width of [375, 390]) {
+    test(`${width}px 幅で、公開前・公開後・管理者の対戦表が横にはみ出さない`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+
+      await openPrelim(page);
+      await expect(page.getByText('順位は閉会式で発表します')).toBeVisible();
+      await expectNoSideScroll(page, width);
+
+      // 管理者は公開前でも順位表が見える
+      const response = await page.request.post('/api/admin/session', {
+        data: { passcode: env.ADMIN_PASSCODE },
+      });
+      expect(response.status()).toBe(200);
+      await openPrelim(page);
+      await expect(page.getByText('参加者にはまだ見えません')).toBeVisible();
+      await expectNoSideScroll(page, width);
+      // 進行表の「探す」でも、管理者には公開前からチームの勝敗が見える
+      await expect(await searchTeamDoneHeading(page)).toHaveText(/終わった試合 ・ \d+勝\d+敗/);
+      await page.context().clearCookies({ name: 'eriataiko_admin' });
+
+      await setStandingsReleased(true);
+      await openPrelim(page);
+      const table = page.getByTestId('standings-scroll');
+      await expect(table).toBeVisible();
+      expect(await table.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await expectNoSideScroll(page, width);
+    });
+  }
+});

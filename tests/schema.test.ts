@@ -241,7 +241,7 @@ describe('公開の状態', () => {
   test('新しい大会は、何も公開していない状態から始まる', async () => {
     const { data, error } = await admin
       .from('competitions')
-      .select('participants_released, draw_released, entry_released')
+      .select('participants_released, draw_released, entry_released, standings_released')
       .eq('id', ids.competitionId)
       .single();
 
@@ -250,7 +250,17 @@ describe('公開の状態', () => {
       participants_released: false,
       draw_released: false,
       entry_released: false,
+      standings_released: false,
     });
+  });
+
+  test('「組み合わせ」が公開前のまま「順位」は公開できない（表の側でも守る）', async () => {
+    const { error } = await admin
+      .from('competitions')
+      .update({ standings_released: true })
+      .eq('id', ids.competitionId);
+
+    expect(error?.code).toBe('23514');
   });
 
   test('「組み合わせ」が公開前のまま「当日の入場」は公開できない（表の側でも守る）', async () => {

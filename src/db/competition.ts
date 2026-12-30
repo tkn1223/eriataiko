@@ -16,7 +16,7 @@ export const findCurrentCompetition = cache(
   async (): Promise<{ id: string; name: string; release: ReleaseState } | null> => {
     const { data, error } = await createSupabaseServerClient()
       .from('competitions')
-      .select('id, name, participants_released, draw_released, entry_released')
+      .select('id, name, participants_released, draw_released, entry_released, standings_released')
       .eq('is_current', true)
       .limit(1)
       .maybeSingle();
@@ -29,6 +29,7 @@ export const findCurrentCompetition = cache(
         participantsReleased: data.participants_released,
         drawReleased: data.draw_released,
         entryReleased: data.entry_released,
+        standingsReleased: data.standings_released,
       },
     };
   }

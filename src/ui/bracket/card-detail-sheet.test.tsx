@@ -249,3 +249,22 @@ describe('CardDetailSheet と棄権', () => {
     expect(screen.queryByText(/棄権/)).not.toBeInTheDocument();
   });
 });
+
+describe('CardDetailSheet（順位の公開前）', () => {
+  const { gamesWonA, gamesWonB, ...hiddenCard } = doneCard;
+  void gamesWonA;
+  void gamesWonB;
+
+  test('チームごとの勝ち数と「◯◯の勝利」は出ず、1 試合ごとの点は見える', () => {
+    render(
+      <CardDetailSheet stageName="団体戦" card={hiddenCard} teams={teams} onClose={() => {}} />
+    );
+
+    const result = screen.getByTestId('card-result');
+    expect(within(result).getByTestId('card-result-score')).toHaveTextContent('vs');
+    expect(within(result).queryByText(/勝利|引き分け/)).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('card-match-m-1')).getByTestId('games-a')).toHaveTextContent(
+      '1'
+    );
+  });
+});

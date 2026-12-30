@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { enterAsPlayer, enterAsViewer } from './helpers/enter';
+import { setStandingsReleased } from './helpers/standings-release';
 import {
   createBracketScenario,
   createFinishedFinalScenario,
@@ -26,12 +27,17 @@ const { nan, chuo, hoku, sei } = TEAM_NAMES;
 /** 順位表の行の `data-testid` は `standing-row-<チーム番号>`。seed のチーム番号は 愛知南=1 … 愛知西=4。 */
 const STANDING_ROW = { nan: 1, chuo: 2, hoku: 3, sei: 4 } as const;
 
+// 順位表と ○●△ を見るテストなので、順位は公開しておく（公開前の見え方は fifth-rules.spec.ts）
+let standingsReleasedBefore = false;
+
 test.beforeAll(async () => {
+  standingsReleasedBefore = await setStandingsReleased(true);
   await createBracketScenario();
 });
 
 test.afterAll(async () => {
   await deleteBracketScenario();
+  await setStandingsReleased(standingsReleasedBefore);
 });
 
 // 大会の画面は入場していないと入場画面へ送られる。中身を見たいので先に入っておく。
@@ -71,11 +77,14 @@ test('「予選リーグ」「決勝トーナメント」の切り替えが出�
     'aria-pressed',
     'true'
   );
-  await expect(page.getByText('順位表（暫定）')).toHaveCount(0);
+  // 順位表はどのタブでも、いちばん下に 1 つだけ出る
+  await expect(page.getByText('順位表（暫定）')).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: '予選リーグの表' })).toHaveCount(0);
   await expect(page.getByText('3位決定戦', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: '予選リーグ' }).click();
-  await expect(page.getByText('順位表（暫定）')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '予選リーグの表' })).toBeVisible();
+  await expect(page.getByText('順位表（暫定）')).toHaveCount(1);
 });
 
 test('予選リーグに本物のチーム名が出て、見本の名前は出ない。自分同士のマスは空', async ({
@@ -170,35 +179,33 @@ test.describe('星取表のマス', () => {
 });
 
 test.describe('順位表', () => {
-  test('終わった対戦だけで数えた勝敗が出る（引き分けがあるチームだけ「◯分」が付く）', async ({
+  test('団体戦の勝ち → 試合の勝ち → 総得点 の順に並ぶ（愛知北・愛知西が 1 勝で並び、試合の勝ちの差で愛知北が上）', async ({
     page,
   }) => {
     await openLeagueTable(page);
 
-    // 愛知北: 西に 2-0 で勝ち、愛知南とは引き分け。愛知西: 北に負け、南に勝ち
-    await expect(page.getByTestId(`standing-row-${STANDING_ROW.hoku}`)).toContainText('1勝0敗1分');
-    await expect(page.getByTestId(`standing-row-${STANDING_ROW.sei}`)).toContainText('1勝1敗');
-    await expect(page.getByTestId(`standing-row-${STANDING_ROW.sei}`)).not.toContainText('分');
+    // 愛知西は総得点では愛知北より多いが、試合の勝ちが少ないので下
+    const expected = [
+      [STANDING_ROW.hoku, ['1', hoku, '1', '3', '73']],
+      [STANDING_ROW.sei, ['2', sei, '1', '2', '74']],
+      [STANDING_ROW.nan, ['3', nan, '0', '2', '66']],
+      [STANDING_ROW.chuo, ['4', chuo, '0', '1', '32']],
+    ] as const;
+    expect(await standingRowTestIds(page)).toEqual(expected.map(([n]) => `standing-row-${n}`));
+    for (const [teamNumber, cells] of expected) {
+      await expect(page.getByTestId(`standing-row-${teamNumber}`).locator('td')).toHaveText([
+        ...cells,
+      ]);
+    }
   });
 
-  test('勝ち数 → ゲーム → 得失点 の順に並ぶ（愛知北・愛知西が 1 勝で並び、ゲームの差で愛知北が上）', async ({
-    page,
-  }) => {
-    await openLeagueTable(page);
-
-    expect(await standingRowTestIds(page)).toEqual([
-      `standing-row-${STANDING_ROW.hoku}`,
-      `standing-row-${STANDING_ROW.sei}`,
-      `standing-row-${STANDING_ROW.chuo}`,
-      `standing-row-${STANDING_ROW.nan}`,
-    ]);
-  });
-
-  test('順位表の下に「順位は 勝敗 → ゲーム → 得失点 の順で決定」が出る', async ({ page }) => {
+  test('順位表の下に順位の決め方が出る', async ({ page }) => {
     await openLeagueTable(page);
 
     await expect(page.getByText('順位表（暫定）')).toBeVisible();
-    await expect(page.getByText('順位は 勝敗 → ゲーム → 得失点 の順で決定')).toBeVisible();
+    await expect(
+      page.getByText('順位は 予選リーグの勝ち → 試合の勝ち → 総得点 → 直接対決 の順で決定')
+    ).toBeVisible();
   });
 
   test('選手として入った人のチームの行だけが強調される', async ({ page }) => {

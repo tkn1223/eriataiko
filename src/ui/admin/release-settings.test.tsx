@@ -17,17 +17,50 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const view = (participantsReleased: boolean, drawReleased: boolean, entryReleased: boolean) =>
-  render(<ReleaseSettings release={{ participantsReleased, drawReleased, entryReleased }} />);
+const view = (
+  participantsReleased: boolean,
+  drawReleased: boolean,
+  entryReleased: boolean,
+  standingsReleased = false
+) =>
+  render(
+    <ReleaseSettings
+      release={{ participantsReleased, drawReleased, entryReleased, standingsReleased }}
+    />
+  );
 const toggle = (name: string) => screen.getByRole('switch', { name });
 
 describe('公開の設定', () => {
-  test('3 つの切り替えが、いまの状態で出る', () => {
+  test('4 つの切り替えが、いまの状態で出る', () => {
     view(true, false, false);
 
     expect(toggle('参加者一覧')).toHaveAttribute('aria-checked', 'true');
     expect(toggle('組み合わせ')).toHaveAttribute('aria-checked', 'false');
     expect(toggle('当日の入場')).toHaveAttribute('aria-checked', 'false');
+    expect(toggle('順位')).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('「順位」は「組み合わせ」を公開してからでないと押せない', () => {
+    view(true, false, false);
+    expect(toggle('順位')).toBeDisabled();
+  });
+
+  test('「順位」が公開中の間は「組み合わせ」を戻せず、その理由が出る', () => {
+    view(true, true, false, true);
+    expect(toggle('組み合わせ')).toBeDisabled();
+    expect(screen.getByText('「順位」を公開している間は、公開前に戻せません')).toBeInTheDocument();
+  });
+
+  test('「順位」を公開すると送る中身', async () => {
+    view(true, true, false);
+    fireEvent.click(toggle('順位'));
+    fireEvent.click(screen.getByRole('button', { name: '公開する' }));
+
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/admin/releases',
+      expect.objectContaining({ body: JSON.stringify({ target: 'standings', released: true }) })
+    );
   });
 
   test('「当日の入場」は「組み合わせ」を公開してからでないと押せない', () => {

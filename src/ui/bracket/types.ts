@@ -59,7 +59,7 @@ export type LeagueCard = {
   teamA: number;
   teamB: number;
   status: CardStatus;
-  /** status が 'done' | 'live' のときの、カード内の勝ち試合数。 */
+  /** status が 'done' | 'live' のときの、カード内の勝ち試合数。順位の公開前は入らない。 */
   gamesWonA?: number;
   gamesWonB?: number;
   matches: CardMatch[];
@@ -68,13 +68,11 @@ export type LeagueCard = {
 export type StandingRow = {
   rank: number;
   teamNumber: number;
-  wins: number;
-  losses: number;
-  /** 引き分けの対戦の数。0 のときは画面に出さない。 */
-  draws: number;
-  gamesWon: number;
-  gamesLost: number;
-  pointDiff: number;
+  /** いちばん後ろの総当たりの段で、対戦に勝った数。 */
+  stageWins: number;
+  /** 総当たりの段すべての、試合の勝ち数。 */
+  matchWins: number;
+  totalPoints: number;
   /** 自分のチームの行だけ強調表示するための印。 */
   isSelf: boolean;
 };

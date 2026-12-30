@@ -40,16 +40,23 @@ describe('棄権は点数に関係なく相手の勝ち（順位表と対戦の�
     expect(matchupResult([retiredA]).wonMatches).toEqual([0, 1]);
   });
 
-  test('順位表でも、棄権した側が負け・相手が勝ち。ゲーム数と得失点は点数のまま', () => {
+  test('順位表でも、棄権した側が負け・相手が勝ち。総得点は入っている点のまま', () => {
     const rows = buildStandings(
       [{ teamId: 't1' }, { teamId: 't2' }],
-      [{ sideATeamId: 't1', sideBTeamId: 't2', stageFormat: 'league', matches: [retiredA] }]
+      [
+        {
+          sideATeamId: 't1',
+          sideBTeamId: 't2',
+          stageFormat: 'league',
+          stageSortOrder: 10,
+          matches: [retiredA],
+        },
+      ]
     );
     const t1 = rows.find((r) => r.teamId === 't1')!;
     const t2 = rows.find((r) => r.teamId === 't2')!;
-    expect([t1.wins, t1.losses]).toEqual([0, 1]);
-    expect([t2.wins, t2.losses]).toEqual([1, 0]);
-    expect([t1.gamesWon, t1.gamesLost, t1.pointDiff]).toEqual([1, 0, 11]);
+    expect([t1.stageWins, t1.matchWins, t1.totalPoints]).toEqual([0, 0, 21]);
+    expect([t2.stageWins, t2.matchWins, t2.totalPoints]).toEqual([1, 1, 10]);
   });
 });
 
@@ -123,282 +130,247 @@ describe('matchupResult（対戦 1 つの結果）', () => {
   });
 });
 
+/** 仕様: docs/specs/2026-12-30-fifth-rules.md（PR 2） */
 describe('buildStandings（順位表）', () => {
   const teamA = { teamId: 'team-a' };
   const teamB = { teamId: 'team-b' };
   const teamC = { teamId: 'team-c' };
   const teamD = { teamId: 'team-d' };
-  const teamE = { teamId: 'team-e' };
-  const teamF = { teamId: 'team-f' };
+
+  const WARMUP = 10;
+  const BATTLE = 20;
 
   function matchup(
+    stageSortOrder: number,
     sideATeamId: string,
     sideBTeamId: string,
     matches: MatchInput[],
     stageFormat = 'league'
   ): MatchupInput {
-    return { sideATeamId, sideBTeamId, stageFormat, matches };
+    return { sideATeamId, sideBTeamId, stageFormat, stageSortOrder, matches };
   }
+  const warmup = (a: string, b: string, matches: MatchInput[]) => matchup(WARMUP, a, b, matches);
+  const battle = (a: string, b: string, matches: MatchInput[]) => matchup(BATTLE, a, b, matches);
+  const liveMatch: MatchInput = {
+    maxGameCount: 1,
+    gameScores: [game(1, 9, 3)],
+    status: 'live',
+    ending: 'normal',
+  };
 
-  test('順位表の勝敗は、終わった対戦だけで数えられる（進行中・未実施は入らない）', () => {
+  const rowOf = (rows: ReturnType<typeof buildStandings>, teamId: string) =>
+    rows.find((row) => row.teamId === teamId)!;
+  const order = (rows: ReturnType<typeof buildStandings>) => rows.map((row) => row.teamId);
+
+  test('①団体戦の勝ち数が多いほうが上（試合の勝ち数と総得点で負けていても）', () => {
     const rows = buildStandings(
       [teamA, teamB, teamC],
       [
-        matchup('team-a', 'team-b', [doneMatch(21, 10)]),
-        matchup('team-a', 'team-c', [
-          { maxGameCount: 1, gameScores: [game(1, 15, 12)], status: 'live', ending: 'normal' },
-        ]),
+        warmup('team-a', 'team-c', [doneMatch(15, 0), doneMatch(15, 0), doneMatch(15, 0)]),
+        battle('team-b', 'team-c', [doneMatch(15, 13)]),
       ]
     );
 
-    const a = rows.find((row) => row.teamId === 'team-a')!;
-    const c = rows.find((row) => row.teamId === 'team-c')!;
-
-    expect(a.wins).toBe(1);
-    expect(a.losses).toBe(0);
-    expect(c.wins).toBe(0);
-    expect(c.losses).toBe(0);
+    expect(rowOf(rows, 'team-b').stageWins).toBe(1);
+    expect(rowOf(rows, 'team-a').stageWins).toBe(0);
+    expect(rowOf(rows, 'team-a').matchWins).toBeGreaterThan(rowOf(rows, 'team-b').matchWins);
+    expect(order(rows)[0]).toBe('team-b');
   });
 
-  test('順位表のゲーム数・得失点は、終了した試合の全ゲームから計算される', () => {
+  test('①が同じなら②試合の勝ち数で決まる（総得点で負けていても）', () => {
+    const rows = buildStandings(
+      [teamA, teamB, teamC],
+      [
+        warmup('team-a', 'team-c', [doneMatch(20, 22), doneMatch(20, 22)]),
+        warmup('team-b', 'team-c', [doneMatch(15, 13), doneMatch(15, 13)]),
+        // 団体戦の段があるので、前哨戦の対戦の勝ちは①に数えない
+        battle('team-c', 'team-d', [liveMatch]),
+      ]
+    );
+
+    expect(rowOf(rows, 'team-a').stageWins).toBe(rowOf(rows, 'team-b').stageWins);
+    expect(rowOf(rows, 'team-a').matchWins).toBeLessThan(rowOf(rows, 'team-b').matchWins);
+    expect(rowOf(rows, 'team-a').totalPoints).toBeGreaterThan(rowOf(rows, 'team-b').totalPoints);
+    expect(order(rows).indexOf('team-b')).toBeLessThan(order(rows).indexOf('team-a'));
+  });
+
+  test('①②が同じなら③総得点（取った点の合計。差ではない）で決まる', () => {
+    // A は 0-1 勝 1 敗で取った点が多いが失点も多い。B は差では上
+    const rows = buildStandings(
+      [teamA, teamB, teamC, teamD],
+      [
+        warmup('team-a', 'team-c', [doneMatch(20, 22), doneMatch(15, 13)]),
+        warmup('team-b', 'team-d', [doneMatch(10, 15), doneMatch(15, 0)]),
+      ]
+    );
+
+    expect(rowOf(rows, 'team-a').matchWins).toBe(rowOf(rows, 'team-b').matchWins);
+    expect(rowOf(rows, 'team-a').totalPoints).toBe(35);
+    expect(rowOf(rows, 'team-b').totalPoints).toBe(25);
+    expect(order(rows).indexOf('team-a')).toBeLessThan(order(rows).indexOf('team-b'));
+  });
+
+  test('①②③が同じなら④直接対決（並んだチームどうしの団体戦の勝ち数）で決まる', () => {
+    // A と B は 1 勝 1 敗・試合の勝ち 1・総得点 25 で並ぶ。直接対決は B の勝ち
+    const rows = buildStandings(
+      [teamA, teamB, teamC, teamD],
+      [
+        battle('team-b', 'team-a', [doneMatch(15, 10)]),
+        battle('team-a', 'team-c', [doneMatch(15, 12)]),
+        battle('team-d', 'team-b', [doneMatch(15, 10)]),
+      ]
+    );
+
+    const [a, b] = [rowOf(rows, 'team-a'), rowOf(rows, 'team-b')];
+    expect([a.stageWins, a.matchWins, a.totalPoints]).toEqual([
+      b.stageWins,
+      b.matchWins,
+      b.totalPoints,
+    ]);
+    expect(order(rows).indexOf('team-b')).toBeLessThan(order(rows).indexOf('team-a'));
+    expect(b.rank).toBeLessThan(a.rank);
+  });
+
+  test('④は団体戦の対戦だけを数える（前哨戦の直接対決は数えない）', () => {
+    // 前哨戦では B が A に勝っているが、①〜③は並ぶ。団体戦の直接対決は引き分け
+    const rows = buildStandings(
+      [teamA, teamB, teamC, teamD],
+      [
+        warmup('team-b', 'team-a', [doneMatch(15, 10)]),
+        warmup('team-a', 'team-c', [doneMatch(15, 10)]),
+        warmup('team-d', 'team-b', [doneMatch(15, 10)]),
+        battle('team-a', 'team-b', [doneMatch(15, 10), doneMatch(10, 15)]),
+      ]
+    );
+
+    expect(rows.map((row) => [row.teamId, row.rank])).toEqual([
+      ['team-a', 1],
+      ['team-b', 1],
+      ['team-d', 3],
+      ['team-c', 4],
+    ]);
+  });
+
+  test('前哨戦の対戦に勝っても①の勝ち数は増えない。②③には入る', () => {
     const rows = buildStandings(
       [teamA, teamB],
       [
-        matchup('team-a', 'team-b', [
-          doneMatch(21, 10, 3),
-          doneMatch(15, 21, 3),
-          doneMatch(21, 18, 3),
-        ]),
+        warmup('team-a', 'team-b', [doneMatch(15, 3)]),
+        battle('team-a', 'team-b', [doneMatch(15, 12), liveMatch]),
       ]
     );
 
-    const a = rows.find((row) => row.teamId === 'team-a')!;
-    const b = rows.find((row) => row.teamId === 'team-b')!;
-
-    expect(a.gamesWon).toBe(2);
-    expect(a.gamesLost).toBe(1);
-    expect(a.pointDiff).toBe(21 - 10 + (15 - 21) + (21 - 18));
-    expect(b.gamesWon).toBe(1);
-    expect(b.gamesLost).toBe(2);
-    expect(b.pointDiff).toBe(-(21 - 10 + (15 - 21) + (21 - 18)));
+    const a = rowOf(rows, 'team-a');
+    expect([a.stageWins, a.matchWins, a.totalPoints]).toEqual([0, 2, 30]);
   });
 
-  test('2 勝 2 敗のチームは、まだ 1 試合もしていない 0 勝 0 敗のチームより上に来る', () => {
-    // 「勝ち数 − 負け数」で並べるとどちらも 0 で並び、ゲーム数・得失点も 0 でそろうため同順位になる。
-    // 途中経過でそう見えないよう、並びの 1 つ目は「勝ち数」だけを見る。
-    // teamF は対戦が 1 つも終わっていないチーム（まだ 0 勝 0 敗）。
-    const rows = buildStandings(
-      [teamA, teamB, teamC, teamD, teamE, teamF],
-      [
-        matchup('team-a', 'team-b', [doneMatch(21, 10)]),
-        matchup('team-a', 'team-c', [doneMatch(21, 10)]),
-        matchup('team-a', 'team-d', [doneMatch(10, 21)]),
-        matchup('team-a', 'team-e', [doneMatch(10, 21)]),
-      ]
-    );
-
-    const a = rows.find((row) => row.teamId === 'team-a')!;
-    const f = rows.find((row) => row.teamId === 'team-f')!;
-
-    expect([a.wins, a.losses]).toEqual([2, 2]);
-    expect([f.wins, f.losses]).toEqual([0, 0]);
-    // 「勝ち数 − 負け数」では並ばない: 2 チームとも 0 でそろい、ゲーム数も得失点も同じ
-    expect(a.wins - a.losses).toBe(f.wins - f.losses);
-    expect(a.gamesWon - a.gamesLost).toBe(f.gamesWon - f.gamesLost);
-    expect(a.pointDiff).toBe(f.pointDiff);
-    expect(a.rank).toBeLessThan(f.rank);
-  });
-
-  test('並びは まず 勝ち数 で決まる（ゲーム・得失点で負けていても勝ち数が多いほうが上）', () => {
-    // A: 2 勝 0 敗だが、どの試合も 21-19 の接戦。B: 1 勝 0 敗で、ゲームも得失点も A より上。
-    // 勝ち数を先に見ていないと B が上に来るので、この 1 件で「勝ち数が最優先」だけを確かめられる。
-    const rows = buildStandings(
-      [teamA, teamB, teamC, teamD],
-      [
-        matchup('team-a', 'team-c', [doneMatch(21, 19), doneMatch(21, 19), doneMatch(19, 21)]),
-        matchup('team-a', 'team-d', [doneMatch(21, 19), doneMatch(21, 19), doneMatch(19, 21)]),
-        matchup('team-b', 'team-c', [doneMatch(21, 0), doneMatch(21, 0), doneMatch(21, 0)]),
-      ]
-    );
-
-    const a = rows.find((row) => row.teamId === 'team-a')!;
-    const b = rows.find((row) => row.teamId === 'team-b')!;
-
-    expect(a.wins).toBeGreaterThan(b.wins);
-    expect(a.gamesWon - a.gamesLost).toBeLessThan(b.gamesWon - b.gamesLost);
-    expect(a.pointDiff).toBeLessThan(b.pointDiff);
-    expect(rows.indexOf(a)).toBeLessThan(rows.indexOf(b));
-  });
-
-  test('勝ち数が同じなら ゲーム で決まる（得失点で負けていてもゲームが多いほうが上）', () => {
-    // A・B とも 1 勝 1 敗。A はゲームで勝るが、負けた試合が 0-21 なので得失点では B に劣る。
-    const rows = buildStandings(
-      [teamA, teamB, teamC, teamD],
-      [
-        matchup('team-a', 'team-c', [doneMatch(21, 19), doneMatch(21, 19)]),
-        matchup('team-a', 'team-d', [doneMatch(0, 21)]),
-        matchup('team-b', 'team-c', [doneMatch(21, 0)]),
-        matchup('team-b', 'team-d', [doneMatch(19, 21)]),
-      ]
-    );
-
-    const a = rows.find((row) => row.teamId === 'team-a')!;
-    const b = rows.find((row) => row.teamId === 'team-b')!;
-
-    expect(a.wins).toBe(b.wins);
-    expect(a.gamesWon - a.gamesLost).toBeGreaterThan(b.gamesWon - b.gamesLost);
-    expect(a.pointDiff).toBeLessThan(b.pointDiff);
-    expect(rows.indexOf(a)).toBeLessThan(rows.indexOf(b));
-  });
-
-  test('勝ち数もゲームも同じなら 得失点 で決まる', () => {
-    // A・B とも 1 勝 1 敗、ゲームも 2-2 で並ぶが、A のほうが得失点で勝る
-    const rows = buildStandings(
-      [teamA, teamB, teamC, teamD],
-      [
-        matchup('team-a', 'team-c', [doneMatch(21, 5, 3), doneMatch(21, 5, 3)]),
-        matchup('team-a', 'team-d', [doneMatch(10, 21, 3), doneMatch(10, 21, 3)]),
-        matchup('team-b', 'team-c', [doneMatch(21, 19, 3), doneMatch(21, 19, 3)]),
-        matchup('team-b', 'team-d', [doneMatch(10, 21, 3), doneMatch(10, 21, 3)]),
-      ]
-    );
-
-    const a = rows.find((row) => row.teamId === 'team-a')!;
-    const b = rows.find((row) => row.teamId === 'team-b')!;
-
-    expect(a.wins).toBe(b.wins);
-    expect(a.gamesWon - a.gamesLost).toBe(b.gamesWon - b.gamesLost);
-    expect(a.pointDiff).toBeGreaterThan(b.pointDiff);
-    expect(rows.indexOf(a)).toBeLessThan(rows.indexOf(b));
-  });
-
-  test('3 つとも同じチームは同順位になり、その次のチームの順位が人数ぶん飛ぶ（例: 2,2,4）', () => {
-    // A は 2 勝、B と C はまったく同じ成績で並ぶ、D は 0 勝
-    const rows = buildStandings(
-      [teamA, teamB, teamC, teamD],
-      [
-        matchup('team-a', 'team-b', [doneMatch(21, 10)]),
-        matchup('team-a', 'team-c', [doneMatch(21, 10)]),
-        matchup('team-a', 'team-d', [doneMatch(21, 10)]),
-        matchup('team-b', 'team-d', [doneMatch(21, 10)]),
-        matchup('team-c', 'team-d', [doneMatch(21, 10)]),
-      ]
-    );
-
-    const rankByTeam = Object.fromEntries(rows.map((row) => [row.teamId, row.rank]));
-
-    expect(rankByTeam['team-a']).toBe(1);
-    expect(rankByTeam['team-b']).toBe(2);
-    expect(rankByTeam['team-c']).toBe(2);
-    expect(rankByTeam['team-d']).toBe(4);
-  });
-
-  test('試合が 1 つも終わっていない大会でも、全員 0 勝 0 敗・同順位で返る（エラーにならない）', () => {
+  test('②③は対戦の途中でも終わった試合を数える。試合中の点は数えない', () => {
     const rows = buildStandings(
       [teamA, teamB],
+      [battle('team-a', 'team-b', [doneMatch(15, 12), liveMatch])]
+    );
+
+    const [a, b] = [rowOf(rows, 'team-a'), rowOf(rows, 'team-b')];
+    expect([a.stageWins, a.matchWins, a.totalPoints]).toEqual([0, 1, 15]);
+    expect([b.stageWins, b.matchWins, b.totalPoints]).toEqual([0, 0, 12]);
+  });
+
+  test('総得点は全ゲームの合計（まだ行われていない 0 対 0 の枠は足さない）', () => {
+    const threeGames: MatchInput = {
+      maxGameCount: 3,
+      gameScores: [game(1, 15, 10), game(2, 12, 15), game(3, 5, 3)],
+      status: 'done',
+      ending: 'normal',
+    };
+    const rows = buildStandings([teamA, teamB], [battle('team-a', 'team-b', [threeGames])]);
+
+    expect(rowOf(rows, 'team-a').totalPoints).toBe(32);
+    expect(rowOf(rows, 'team-b').totalPoints).toBe(28);
+  });
+
+  test('①〜④がすべて同じチームは同順位になり、次の順位は人数ぶん飛ぶ（1,2,2,4）', () => {
+    const rows = buildStandings(
+      [teamA, teamB, teamC, teamD],
       [
-        matchup('team-a', 'team-b', [
-          { maxGameCount: 1, gameScores: [game(1, 15, 12)], status: 'live', ending: 'normal' },
-        ]),
+        warmup('team-a', 'team-d', [doneMatch(15, 0), doneMatch(15, 0)]),
+        warmup('team-b', 'team-d', [doneMatch(15, 0)]),
+        warmup('team-c', 'team-d', [doneMatch(15, 0)]),
       ]
     );
 
-    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => [row.teamId, row.rank])).toEqual([
+      ['team-a', 1],
+      ['team-b', 2],
+      ['team-c', 2],
+      ['team-d', 4],
+    ]);
+  });
+
+  test('3 チームが三すくみで直接対決でも並ぶと、3 チームとも同順位になる', () => {
+    const rows = buildStandings(
+      [teamA, teamB, teamC, teamD],
+      [
+        battle('team-a', 'team-b', [doneMatch(15, 10)]),
+        battle('team-b', 'team-c', [doneMatch(15, 10)]),
+        battle('team-c', 'team-a', [doneMatch(15, 10)]),
+      ]
+    );
+
+    expect(rows.map((row) => row.rank)).toEqual([1, 1, 1, 4]);
+  });
+
+  test('3 チームが並んで直接対決で 1 チームだけ抜けたら、残りは比べ直さず同順位にする（1,2,2,4）', () => {
+    // A・B・C は 1 勝・試合の勝ち 1・総得点 25 で並ぶ。3 チームの中の対戦は「A が B に勝ち」だけ
+    const rows = buildStandings(
+      [teamC, teamB, teamA, teamD],
+      [
+        battle('team-a', 'team-b', [doneMatch(15, 10)]),
+        battle('team-d', 'team-b', [doneMatch(0, 15)]),
+        battle('team-c', 'team-d', [doneMatch(15, 0)]),
+        warmup('team-a', 'team-d', [doneMatch(10, 15)]),
+        warmup('team-c', 'team-d', [doneMatch(10, 15)]),
+      ]
+    );
+
+    expect(rows.map((row) => [row.teamId, row.rank])).toEqual([
+      ['team-a', 1],
+      ['team-c', 2],
+      ['team-b', 2],
+      ['team-d', 4],
+    ]);
+  });
+
+  test('対戦が 0 件でも、全チームが 0 で同順位。並びは入力順のまま', () => {
+    const rows = buildStandings([teamA, teamB, teamC], []);
+
+    expect(order(rows)).toEqual(['team-a', 'team-b', 'team-c']);
     for (const row of rows) {
-      expect(row.wins).toBe(0);
-      expect(row.losses).toBe(0);
-      expect(row.draws).toBe(0);
-      expect(row.gamesWon).toBe(0);
-      expect(row.gamesLost).toBe(0);
-      expect(row.pointDiff).toBe(0);
-      expect(row.rank).toBe(1);
+      expect([row.stageWins, row.matchWins, row.totalPoints, row.rank]).toEqual([0, 0, 0, 1]);
     }
   });
 
-  test('対戦が 0 件でも、全チームが 0 勝 0 敗・同順位で返る', () => {
-    const rows = buildStandings([teamA, teamB, teamC], []);
-
-    expect(rows).toHaveLength(3);
-    expect(rows.every((row) => row.rank === 1)).toBe(true);
-  });
-
-  test('対戦の中の勝ち数が同数（引き分け）の対戦は、どちらの勝敗にも数えない', () => {
+  test('団体戦の引き分けの対戦は、どちらの①にも数えない', () => {
     const rows = buildStandings(
       [teamA, teamB],
-      [matchup('team-a', 'team-b', [doneMatch(21, 10), doneMatch(10, 21)])]
+      [battle('team-a', 'team-b', [doneMatch(15, 10), doneMatch(10, 15)])]
     );
 
-    const a = rows.find((row) => row.teamId === 'team-a')!;
-    const b = rows.find((row) => row.teamId === 'team-b')!;
-
-    expect(a.wins).toBe(0);
-    expect(a.losses).toBe(0);
-    expect(a.draws).toBe(1);
-    expect(b.wins).toBe(0);
-    expect(b.losses).toBe(0);
-    expect(b.draws).toBe(1);
+    expect(rows.map((row) => row.stageWins)).toEqual([0, 0]);
   });
 
   test('チーム一覧に無いチームとの対戦は、一覧にあるチームの成績だけに数える', () => {
-    const rows = buildStandings(
-      [teamA],
-      [matchup('team-a', 'team-unknown', [doneMatch(21, 10), doneMatch(21, 15)])]
-    );
+    const rows = buildStandings([teamA], [battle('team-a', 'team-unknown', [doneMatch(15, 10)])]);
 
     expect(rows).toHaveLength(1);
-    expect(rows[0].wins).toBe(1);
-    expect(rows[0].gamesWon).toBe(2);
+    expect([rows[0].stageWins, rows[0].matchWins, rows[0].totalPoints]).toEqual([1, 1, 15]);
   });
 
-  test('並びが完全に同じときの返す順番は入力順のまま安定する', () => {
-    const rows = buildStandings([teamA, teamB, teamC], []);
+  test('トーナメントの段の対戦は数えない（並びがいちばん後ろでも①の段にしない）', () => {
+    const league = [battle('team-a', 'team-b', [doneMatch(15, 10)])];
+    const knockout = matchup(30, 'team-b', 'team-a', [doneMatch(21, 0)], 'knockout');
 
-    expect(rows.map((row) => row.teamId)).toEqual(['team-a', 'team-b', 'team-c']);
-  });
-
-  // #62: 決勝トーナメントの勝ちを予選の順位表に数えてしまう（エラーは出ない）のを、計算の側で防ぐ。
-  describe('決勝トーナメントの対戦は順位表に数えない（#62）', () => {
-    const leagueMatchups = [
-      matchup('team-a', 'team-b', [doneMatch(21, 10)]),
-      matchup('team-c', 'team-d', [doneMatch(21, 19), doneMatch(10, 21)]),
-    ];
-    // 予選で勝っていない B が決勝で勝つ、というふうに順位を入れ替えてしまう並び。
-    const knockoutMatchups = [
-      matchup('team-b', 'team-a', [doneMatch(21, 10), doneMatch(21, 10)], 'knockout'),
-      matchup('team-d', 'team-c', [doneMatch(21, 10)], 'knockout'),
-    ];
-
-    test('buildStandings に決勝の対戦を混ぜて渡しても、混ぜないときと同じ結果になる', () => {
-      const teams = [teamA, teamB, teamC, teamD];
-
-      const withoutKnockout = buildStandings(teams, leagueMatchups);
-      const withKnockout = buildStandings(teams, [...leagueMatchups, ...knockoutMatchups]);
-
-      expect(withKnockout).toEqual(withoutKnockout);
-    });
-
-    test('終わった決勝の対戦だけを渡すと、全チームが 0 勝 0 敗のままになる', () => {
-      const rows = buildStandings([teamA, teamB], knockoutMatchups.slice(0, 1));
-
-      for (const row of rows) {
-        expect([
-          row.wins,
-          row.losses,
-          row.draws,
-          row.gamesWon,
-          row.gamesLost,
-          row.pointDiff,
-        ]).toEqual([0, 0, 0, 0, 0, 0]);
-      }
-    });
-
-    test('数えるのは stageFormat が league の対戦だけ（知らない値も数えない）', () => {
-      const rows = buildStandings(
-        [teamA, teamB],
-        [matchup('team-a', 'team-b', [doneMatch(21, 10)], 'something-else')]
-      );
-
-      expect(rows.every((row) => row.wins === 0 && row.losses === 0)).toBe(true);
-    });
+    expect(buildStandings([teamA, teamB], [...league, knockout])).toEqual(
+      buildStandings([teamA, teamB], league)
+    );
   });
 });

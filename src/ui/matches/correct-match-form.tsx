@@ -350,7 +350,7 @@ export function CorrectMatchForm({ match }: { match: BoardMatch }) {
               </>
             )}
           </p>
-          <p className="text-[12px] text-[#777]">保存すると対戦表・順位もいっしょに変わります</p>
+          <p className="text-[12px] text-[#777]">保存すると対戦表もいっしょに変わります</p>
         </div>
         {(warning ?? sendError) && (
           <p role="alert" className="text-live text-[13px] font-bold break-words">

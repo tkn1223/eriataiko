@@ -7,6 +7,7 @@ import {
   releaseChangeError,
   showsBackToBracket,
   showsParticipantsEntrance,
+  standingsVisibility,
   type ReleaseState,
   type Screen,
 } from '@/domain/release';
@@ -16,6 +17,7 @@ const NONE: ReleaseState = {
   participantsReleased: false,
   drawReleased: false,
   entryReleased: false,
+  standingsReleased: false,
 };
 const PARTICIPANTS: ReleaseState = { ...NONE, participantsReleased: true };
 const DRAW: ReleaseState = { ...PARTICIPANTS, drawReleased: true };
@@ -175,5 +177,42 @@ describe('切り替えの順番の決まり', () => {
     expect(releaseChangeError(DRAW, 'entry', true)).toBeNull();
     expect(releaseChangeError(ENTRY, 'entry', false)).toBeNull();
     expect(releaseChangeError(ENTRY, 'participants', false)).toBeNull();
+  });
+});
+
+describe('順位の公開（仕様 2026-12-30-fifth-rules.md）', () => {
+  const STANDINGS: ReleaseState = { ...DRAW, standingsReleased: true };
+
+  test('公開前は参加者に隠し、公開すると見せる', () => {
+    expect(standingsVisibility(ENTRY, false)).toBe('hidden');
+    expect(standingsVisibility(STANDINGS, false)).toBe('public');
+  });
+
+  test('組み合わせが公開前なら、順位も見えない', () => {
+    expect(standingsVisibility({ ...STANDINGS, drawReleased: false }, false)).toBe('hidden');
+  });
+
+  test('管理者は公開前でも見える（参加者にはまだ見えない印つき）', () => {
+    expect(standingsVisibility(NONE, true)).toBe('admin-only');
+    expect(standingsVisibility(STANDINGS, true)).toBe('public');
+  });
+
+  test('大会が無いときは、管理者のほかには隠す', () => {
+    expect(standingsVisibility(null, false)).toBe('hidden');
+  });
+
+  test('組み合わせが公開前だと「順位」は公開できない', () => {
+    expect(releaseChangeError(PARTICIPANTS, 'standings', true)).toContain('組み合わせ');
+    expect(releaseChangeError(DRAW, 'standings', true)).toBeNull();
+    expect(releaseChangeError(STANDINGS, 'standings', false)).toBeNull();
+  });
+
+  test('「順位」が公開中の間は「組み合わせ」を戻せない', () => {
+    expect(releaseChangeError(STANDINGS, 'draw', false)).toContain('順位');
+  });
+
+  test('順位の公開は、ほかの画面の見え方を変えない', () => {
+    expect(menuHrefs(STANDINGS, false)).toEqual(menuHrefs(DRAW, false));
+    expect(decideAll(STANDINGS, PUBLIC)).toEqual(decideAll(DRAW, PUBLIC));
   });
 });

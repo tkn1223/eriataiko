@@ -3,12 +3,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { loadTestEnv } from '../tests/load-env.mjs';
 import type { Database } from '@/types/database';
 import { enterAsPlayer, enterAsViewer } from './helpers/enter';
+import { setStandingsReleased } from './helpers/standings-release';
 
 /**
  * 参加者に見せる時期を分ける（公開の状態と管理者ログイン）。
  *
  * ここだけは手元の「いまの大会」の公開の状態を書き換える（画面テストは直列なので、ほかと重ならない）。
  * **終わったら必ず 3 つとも公開に戻す**（ほかの画面テストは「当日」が前提）。
+ * 「順位」は組み合わせと一緒に切り替え、終わったら始める前の状態に戻す。
  *
  * 仕様: docs/specs/2026-12-30-staged-publish.md（PR 2）
  */
@@ -18,13 +20,20 @@ const admin = createClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_
 let competitionId = '';
 let competitionName = '';
 let matchId = '';
+let standingsReleasedBefore = false;
 /** HTML に入っていてはいけない名前（出場者とチーム）。 */
 let secrets: string[] = [];
 
 async function setRelease(participants: boolean, draw: boolean, entry: boolean) {
   const { error } = await admin
     .from('competitions')
-    .update({ participants_released: participants, draw_released: draw, entry_released: entry })
+    .update({
+      participants_released: participants,
+      draw_released: draw,
+      entry_released: entry,
+      // 組み合わせが公開前のまま順位だけは公開できない（表の決まり）
+      standings_released: draw,
+    })
     .eq('id', competitionId);
   if (error) throw new Error(error.message);
 }
@@ -56,6 +65,9 @@ test.beforeAll(async () => {
     .single();
   if (match.error) throw new Error(match.error.message);
   matchId = match.data.id;
+
+  // 「管理者の画面と参加者の当日の画面の違い」は、順位が公開中でないと対戦表の中身が違う
+  standingsReleasedBefore = await setStandingsReleased(true);
 });
 
 test.afterEach(async () => {
@@ -64,6 +76,7 @@ test.afterEach(async () => {
 
 test.afterAll(async () => {
   await setRelease(true, true, true);
+  await setStandingsReleased(standingsReleasedBefore);
 });
 
 const paths = () => [

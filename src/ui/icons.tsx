@@ -262,3 +262,38 @@ export function BadgeIcon({ className }: IconProps) {
     </Svg>
   );
 }
+
+/*
+ * 参加者と虫めがねの印。Lucide（https://lucide.dev 、ISC ライセンス、
+ * Copyright (c) Lucide Contributors）の `users` と `search` を写したもの。ライブラリは入れない。
+ */
+const LUCIDE_STROKE = {
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+} as const;
+
+export function UsersIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <g {...LUCIDE_STROKE}>
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </g>
+    </Svg>
+  );
+}
+
+export function SearchIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <g {...LUCIDE_STROKE}>
+        <path d="m21 21-4.34-4.34" />
+        <circle cx="11" cy="11" r="8" />
+      </g>
+    </Svg>
+  );
+}

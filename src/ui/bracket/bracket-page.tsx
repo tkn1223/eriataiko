@@ -5,6 +5,7 @@ import { BracketSubtitle } from '@/ui/bracket/bracket-subtitle';
 import { CardDetailSheet } from '@/ui/bracket/card-detail-sheet';
 import { KoBracket } from '@/ui/bracket/ko-bracket';
 import { LeagueMatrix } from '@/ui/bracket/league-matrix';
+import { ParticipantsLink } from '@/ui/bracket/participants-link';
 import type { KoBracketView, LeagueCard, StandingRow, Team } from '@/ui/bracket/types';
 import { StandingsTable } from '@/ui/bracket/standings-table';
 
@@ -17,6 +18,8 @@ type Props = {
   koBracket: KoBracketView;
   /** 読む上限を超えて、星取表や順位が出しきれていないかもしれない。 */
   truncated: boolean;
+  /** 一番上の「参加者一覧 ◯名」。読めなかったら null。 */
+  participantCount: number | null;
 };
 
 /**
@@ -25,7 +28,14 @@ type Props = {
  * 表示だけを担当する。データの出どころは知らない
  * （読むのは `src/db/bracket.ts`、画面の形に組むのは `src/usecases/build-bracket-view.ts`）。
  */
-export function BracketPage({ teams, leagueCards, standings, koBracket, truncated }: Props) {
+export function BracketPage({
+  teams,
+  leagueCards,
+  standings,
+  koBracket,
+  truncated,
+  participantCount,
+}: Props) {
   const [tab, setTab] = useState<Tab>('league');
   const [selectedCard, setSelectedCard] = useState<LeagueCard | null>(null);
 
@@ -35,6 +45,8 @@ export function BracketPage({ teams, leagueCards, standings, koBracket, truncate
 
   return (
     <div className="mx-auto max-w-md px-3 pt-3 pb-4">
+      <ParticipantsLink count={participantCount} />
+
       <BracketSubtitle
         finishedCount={leagueCards.filter((card) => card.status === 'done').length}
         totalCount={leagueCards.length}

@@ -23,6 +23,8 @@ const ICONS = {
  */
 export function BottomNav() {
   const pathname = usePathname();
+  // 参加者一覧は対戦表の中から開く画面なので、開いている間は「対戦表」を現在地にする
+  const currentPath = pathname === '/participants' ? '/bracket' : pathname;
 
   return (
     <nav
@@ -31,7 +33,7 @@ export function BottomNav() {
     >
       {TABS.map((tab) => {
         // /matches/[matchId] や /matches/[matchId]/correct でも「進行表」を現在地にする
-        const isCurrent = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+        const isCurrent = currentPath === tab.href || currentPath.startsWith(`${tab.href}/`);
         const Icon = ICONS[tab.icon];
 
         return (

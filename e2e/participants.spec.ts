@@ -70,7 +70,14 @@ async function expectNoHorizontalOverflow(page: Page) {
       .filter((element) => {
         const rect = element.getBoundingClientRect();
         if (rect.width === 0) return false;
-        const clipped = element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1;
+        // 軍の見出しの帯は、画面の端まで届くようにわざと親より広げてある。その親は「中身が広い」で
+        // 数えない（帯そのものと、中の名前・カードは 1 つずつここで測っている）
+        const holdsFullWidthBand =
+          element.querySelector('[data-testid="participant-group-heading"]') !== null;
+        const clipped =
+          !holdsFullWidthBand &&
+          element.clientWidth > 0 &&
+          element.scrollWidth > element.clientWidth + 1;
         return rect.right > width + 0.5 || rect.left < -0.5 || clipped;
       })
       .map((element) => element.outerHTML.slice(0, 120));

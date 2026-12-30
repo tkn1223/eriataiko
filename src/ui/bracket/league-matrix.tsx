@@ -14,6 +14,8 @@ type Props = {
   selfTeamNumber?: number;
   /** 自分のチームの名前。右上の札に出す。自分のチームが無ければ無い。 */
   selfTeamName?: string;
+  /** 順位の公開前。勝ち負けと勝ち数を出さず、進み具合だけを出す。 */
+  resultsHidden?: boolean;
 };
 
 function findCard(cards: LeagueCard[], a: number, b: number) {
@@ -37,6 +39,7 @@ export function LeagueMatrix({
   onSelectCard,
   selfTeamNumber,
   selfTeamName,
+  resultsHidden = false,
 }: Props) {
   return (
     <section className="court-card mb-3 rounded-[18px] p-3">
@@ -49,7 +52,9 @@ export function LeagueMatrix({
         )}
       </div>
       <p className="text-muted-ink text-[12px] leading-[1.7]">
-        左のチームから見た結果です。マスを押すと中身が見られます。
+        {resultsHidden
+          ? 'マスを押すと中身が見られます。'
+          : '左のチームから見た結果です。マスを押すと中身が見られます。'}
       </p>
 
       <div data-testid="league-matrix-scroll">
@@ -90,6 +95,7 @@ export function LeagueMatrix({
                           columnTeam={column}
                           card={findCard(cards, row.number, column.number)}
                           onSelectCard={onSelectCard}
+                          resultsHidden={resultsHidden}
                         />
                       )}
                     </td>
@@ -101,10 +107,12 @@ export function LeagueMatrix({
         </table>
       </div>
 
-      <div className="border-line border-t pt-2 text-[12px] leading-[1.7]">
-        <p className="text-ink-3 font-semibold">○ 勝ち　● 負け　△ 引き分け　未 未実施</p>
-        <p className="text-muted-ink">数字は、対戦内の勝ち試合数です。</p>
-      </div>
+      {!resultsHidden && (
+        <div className="border-line border-t pt-2 text-[12px] leading-[1.7]">
+          <p className="text-ink-3 font-semibold">○ 勝ち　● 負け　△ 引き分け　未 未実施</p>
+          <p className="text-muted-ink">数字は、対戦内の勝ち試合数です。</p>
+        </div>
+      )}
     </section>
   );
 }
@@ -132,11 +140,13 @@ function Cell({
   columnTeam,
   card,
   onSelectCard,
+  resultsHidden,
 }: {
   rowTeam: Team;
   columnTeam: Team;
   card: LeagueCard | undefined;
   onSelectCard: (card: LeagueCard) => void;
+  resultsHidden: boolean;
 }) {
   if (!card) {
     return <div className={`${CELL_BASE} border-line bg-fill-row text-gray-400`}>－</div>;
@@ -152,10 +162,10 @@ function Cell({
       type="button"
       onClick={() => onSelectCard(card)}
       aria-label={`${rowTeam.name} 対 ${columnTeam.name} の対戦`}
-      className={`${CELL_BASE} ${cellToneClass(card, own, opponent)}`}
+      className={`${CELL_BASE} ${cellToneClass(card, own, opponent, resultsHidden)}`}
     >
-      <CellMark card={card} own={own} opponent={opponent} />
-      {(card.status === 'done' || card.status === 'live') && (
+      <CellMark card={card} own={own} opponent={opponent} resultsHidden={resultsHidden} />
+      {!resultsHidden && (card.status === 'done' || card.status === 'live') && (
         <span className="tabular text-[12px] font-extrabold">
           {own}-{opponent}
         </span>
@@ -172,11 +182,16 @@ function rowResult(own: number | undefined, opponent: number | undefined) {
   return ownWins > opponentWins ? 'win' : 'loss';
 }
 
-function cellToneClass(card: LeagueCard, own: number | undefined, opponent: number | undefined) {
+function cellToneClass(
+  card: LeagueCard,
+  own: number | undefined,
+  opponent: number | undefined,
+  resultsHidden: boolean
+) {
   if (card.status === 'live') return 'bg-status-live border-cell-live-line text-status-live-ink';
   if (card.status === 'waiting') return 'bg-fill-row border-line text-ink-3';
   // 勝ちだけ金。負け・引き分けは灰色
-  return rowResult(own, opponent) === 'win'
+  return !resultsHidden && rowResult(own, opponent) === 'win'
     ? 'bg-gold-soft border-gold-mine text-gold-ink'
     : 'bg-fill-row border-line text-ink-2';
 }
@@ -185,16 +200,21 @@ function CellMark({
   card,
   own,
   opponent,
+  resultsHidden,
 }: {
   card: LeagueCard;
   own: number | undefined;
   opponent: number | undefined;
+  resultsHidden: boolean;
 }) {
   if (card.status === 'live') {
     return <span className="text-[11px] font-extrabold">試合中</span>;
   }
   if (card.status === 'waiting') {
     return <span className="text-[12px] font-bold">未</span>;
+  }
+  if (resultsHidden) {
+    return <span className="text-[12px] font-bold">終了</span>;
   }
   // 記号だけだと読み上げが「白丸」などになって意味が伝わらないので、role="img" と言葉を添える
   const result = rowResult(own, opponent);

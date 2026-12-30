@@ -312,7 +312,7 @@ describe('大会データの表は anon から読めるが書けない', () => {
 });
 
 /**
- * 公開の状態（competitions の 3 列）。書き換えられると、誰でも公開前の画面を開けるようになる。
+ * 公開の状態（competitions の 4 列）。書き換えられると、誰でも公開前の画面を開けるようになる。
  * 「いまの大会」はほかのテストと共有しているので、専用の大会を作って試す。
  */
 describe('公開の状態は anon から書き換えられない', () => {
@@ -332,7 +332,7 @@ describe('公開の状態は anon から書き換えられない', () => {
     if (competitionId) await admin.from('competitions').delete().eq('id', competitionId);
   });
 
-  test.each(['participants_released', 'draw_released', 'entry_released'])(
+  test.each(['participants_released', 'draw_released', 'entry_released', 'standings_released'])(
     '%s は書き換えられない',
     async (column) => {
       await anon
@@ -342,13 +342,14 @@ describe('公開の状態は anon から書き換えられない', () => {
 
       const { data } = await admin
         .from('competitions')
-        .select('participants_released, draw_released, entry_released')
+        .select('participants_released, draw_released, entry_released, standings_released')
         .eq('id', competitionId)
         .single();
       expect(data).toEqual({
         participants_released: false,
         draw_released: false,
         entry_released: false,
+        standings_released: false,
       });
     }
   );

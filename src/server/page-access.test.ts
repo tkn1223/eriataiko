@@ -22,6 +22,7 @@ const competition = (release: Partial<ReleaseState>) => ({
     participantsReleased: false,
     drawReleased: false,
     entryReleased: false,
+    standingsReleased: false,
     ...release,
   },
 });

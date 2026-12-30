@@ -9,6 +9,7 @@ import { matchOutcome, matchWinner, retiredSideOf } from '@/domain/match-rules';
 import type { GameScore } from '@/domain/scoring';
 import {
   buildStandings,
+  decidingStageSortOrder,
   matchupResult,
   type MatchInput,
   type MatchupInput,
@@ -112,7 +113,14 @@ export type BracketView = {
   stages: BracketStage[];
   /** 最初に開くタブの段。段が無ければ null。 */
   currentStageId: string | null;
-  standings: StandingRow[];
+  /** 順位の公開前（隠すとき）は null。 */
+  standings: StandingRow[] | null;
+  /** 順位の①を数える段の名前。順位表の列の名前に使う。 */
+  standingsStageName: string;
+  /** 順位に数える試合（総当たりの段すべて）が、すべて終わったか。 */
+  standingsFinal: boolean;
+  /** 自分のチームの番号。選手として入った人でチームがあるときだけ。 */
+  selfTeamNumber: number | null;
   /** 総当たりの対戦が 1 つでも登録されているか。無ければ画面は案内だけを出す。 */
   hasLeagueMatchups: boolean;
   koBracket: KoBracketView;
@@ -189,7 +197,8 @@ function toLeagueCard(
   matchup: BracketViewMatchupRow,
   teamA: BracketViewTeamRow,
   teamB: BracketViewTeamRow,
-  classLabelById: Map<string, ClassLabel>
+  classLabelById: Map<string, ClassLabel>,
+  hideTotals: boolean
 ): LeagueCard {
   const status = statusOfMatchup(matchup.matches);
   const matches = [...matchup.matches]
@@ -203,7 +212,7 @@ function toLeagueCard(
     status,
     matches,
   };
-  if (status === 'waiting') return card;
+  if (status === 'waiting' || hideTotals) return card;
 
   const [gamesWonA, gamesWonB] = matchupResult(matchup.matches.map(toMatchInput)).wonMatches;
   return { ...card, gamesWonA, gamesWonB };
@@ -315,7 +324,31 @@ function toBracketStages(
     });
 }
 
-export function buildBracketView(input: BracketViewInput): BracketView {
+/** 順位表の行。 */
+function toStandingRows(
+  input: BracketViewInput,
+  sortedTeams: BracketViewTeamRow[],
+  standingsInput: MatchupInput[]
+): StandingRow[] {
+  const teamNumberById = new Map(sortedTeams.map((team) => [team.id, team.teamNumber]));
+  return buildStandings(
+    sortedTeams.map((team) => ({ teamId: team.id })),
+    standingsInput
+  ).map(({ teamId, ...row }) => ({
+    ...row,
+    teamNumber: teamNumberById.get(teamId)!,
+    isSelf: input.myTeamId !== null && teamId === input.myTeamId,
+  }));
+}
+
+/**
+ * `hideTotals` は順位の公開前。順位とチームごとの合計は**ここで入れない**
+ * （画面の部品に渡してから隠すと、ページに渡るデータを調べれば読めてしまう）。
+ */
+export function buildBracketView(
+  input: BracketViewInput,
+  { hideTotals = false }: { hideTotals?: boolean } = {}
+): BracketView {
   const classLabelById = classLabelsByDivisionId(input.divisions);
   const sortedTeams = [...input.teams].sort(
     (a, b) => a.sortOrder - b.sortOrder || a.teamNumber - b.teamNumber
@@ -328,7 +361,7 @@ export function buildBracketView(input: BracketViewInput): BracketView {
     const teamA = matchup.sideATeamId ? teamById.get(matchup.sideATeamId) : undefined;
     const teamB = matchup.sideBTeamId ? teamById.get(matchup.sideBTeamId) : undefined;
     // 相手がまだ決まっていない対戦は、星取表のどのマスにも置けない。
-    return teamA && teamB ? [toLeagueCard(matchup, teamA, teamB, classLabelById)] : [];
+    return teamA && teamB ? [toLeagueCard(matchup, teamA, teamB, classLabelById, hideTotals)] : [];
   });
 
   // 順位表には決勝の対戦も含めて全部渡す。「順位は予選だけで決まる」はルールの持ち主
@@ -340,28 +373,12 @@ export function buildBracketView(input: BracketViewInput): BracketView {
             sideATeamId: matchup.sideATeamId,
             sideBTeamId: matchup.sideBTeamId,
             stageFormat: matchup.stageFormat,
+            stageSortOrder: matchup.stageSortOrder,
             matches: matchup.matches.map(toMatchInput),
           },
         ]
       : []
   );
-  const standings = buildStandings(
-    sortedTeams.map((team) => ({ teamId: team.id })),
-    standingsInput
-  ).map((row): StandingRow => {
-    return {
-      rank: row.rank,
-      teamNumber: teamById.get(row.teamId)!.teamNumber,
-      wins: row.wins,
-      losses: row.losses,
-      draws: row.draws,
-      gamesWon: row.gamesWon,
-      gamesLost: row.gamesLost,
-      pointDiff: row.pointDiff,
-      isSelf: input.myTeamId !== null && row.teamId === input.myTeamId,
-    };
-  });
-
   // 予選が終わったか: 対戦が 1 つ以上あり、全部の対戦の中の試合が終わっている。
   const leagueFinished =
     leagueMatchups.length > 0 &&
@@ -376,13 +393,22 @@ export function buildBracketView(input: BracketViewInput): BracketView {
   const currentStage = pickCurrentStage(input.stages, (stage) => startedStageIds.has(stage.id));
   const stages = toBracketStages(input.stages, matchups);
   const leagueName = stages.filter((stage) => stage.format === LEAGUE_FORMAT).at(-1)?.name ?? '';
+  const decidingOrder = decidingStageSortOrder(standingsInput);
+  const standingsStageName =
+    input.stages.find(
+      (candidate) => candidate.format === LEAGUE_FORMAT && candidate.sortOrder === decidingOrder
+    )?.name ?? '';
+  const myTeam = input.myTeamId === null ? undefined : teamById.get(input.myTeamId);
 
   return {
     stages,
     currentStageId: currentStage?.id ?? null,
     teams: sortedTeams.map((team) => ({ number: team.teamNumber, name: team.name })),
     leagueCards,
-    standings,
+    standings: hideTotals ? null : toStandingRows(input, sortedTeams, standingsInput),
+    standingsStageName,
+    standingsFinal: leagueFinished,
+    selfTeamNumber: myTeam?.teamNumber ?? null,
     hasLeagueMatchups: leagueMatchups.length > 0,
     koBracket: buildKoBracket(knockoutMatchups, teamById, leagueFinished, leagueName),
     truncated: input.truncated,

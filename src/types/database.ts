@@ -15,6 +15,7 @@ export type Database = {
           is_current: boolean;
           name: string;
           participants_released: boolean;
+          standings_released: boolean;
         };
         Insert: {
           court_count?: number | null;
@@ -27,6 +28,7 @@ export type Database = {
           is_current?: boolean;
           name: string;
           participants_released?: boolean;
+          standings_released?: boolean;
         };
         Update: {
           court_count?: number | null;
@@ -39,6 +41,7 @@ export type Database = {
           is_current?: boolean;
           name?: string;
           participants_released?: boolean;
+          standings_released?: boolean;
         };
         Relationships: [
           {

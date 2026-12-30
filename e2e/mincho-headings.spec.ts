@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { enterAsPlayer } from './helpers/enter';
+import { setStandingsReleased } from './helpers/standings-release';
 
 /**
  * 見出しの字体（2026-11-29 yosuke さん「決勝トーナメントの字体を全ページに」）。
@@ -37,11 +38,16 @@ test('進行表: カードの「Aコート」と、見出し「コート未定�
 });
 
 test('対戦表: 見出し「予選リーグの表」「順位表（暫定）」が明朝で、右に線', async ({ page }) => {
-  await page.goto('/bracket');
-  for (const name of ['予選リーグの表', '順位表（暫定）']) {
-    const heading = page.getByRole('heading', { name });
-    expect(await fontFamilyOf(heading)).toMatch(/Mincho/);
-    expect(await hasLineAfter(heading)).toBe(true);
+  const before = await setStandingsReleased(true);
+  try {
+    await page.goto('/bracket');
+    for (const name of ['予選リーグの表', '順位表（暫定）']) {
+      const heading = page.getByRole('heading', { name });
+      expect(await fontFamilyOf(heading)).toMatch(/Mincho/);
+      expect(await hasLineAfter(heading)).toBe(true);
+    }
+  } finally {
+    await setStandingsReleased(before);
   }
 });
 

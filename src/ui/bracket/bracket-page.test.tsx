@@ -56,28 +56,8 @@ const KNOCKOUT: BracketStage = {
 };
 
 const standings: StandingRow[] = [
-  {
-    rank: 1,
-    teamNumber: 1,
-    wins: 1,
-    losses: 0,
-    draws: 0,
-    gamesWon: 2,
-    gamesLost: 1,
-    pointDiff: 10,
-    isSelf: false,
-  },
-  {
-    rank: 2,
-    teamNumber: 2,
-    wins: 0,
-    losses: 1,
-    draws: 0,
-    gamesWon: 1,
-    gamesLost: 2,
-    pointDiff: -10,
-    isSelf: true,
-  },
+  { rank: 1, teamNumber: 1, stageWins: 1, matchWins: 2, totalPoints: 60, isSelf: false },
+  { rank: 2, teamNumber: 2, stageWins: 0, matchWins: 1, totalPoints: 50, isSelf: true },
 ];
 
 const waitingSlot = (label: string) => ({ label, isDecided: false });
@@ -120,6 +100,9 @@ function renderPage(
     cards?: LeagueCard[];
     stages?: BracketStage[];
     currentStageId?: string;
+    standings?: StandingRow[] | null;
+    standingsAdminOnly?: boolean;
+    standingsFinal?: boolean;
   } = {}
 ) {
   // 上の帯は外枠が持っているので、差し込まれた中身を受け取って、あとで描いて確かめる
@@ -131,7 +114,11 @@ function renderPage(
         leagueCards={overrides.cards ?? leagueCards}
         stages={overrides.stages ?? [LEAGUE, KNOCKOUT]}
         currentStageId={overrides.currentStageId ?? LEAGUE.id}
-        standings={standings}
+        standings={overrides.standings === undefined ? standings : overrides.standings}
+        standingsStageName="予選リーグ"
+        standingsAdminOnly={overrides.standingsAdminOnly}
+        standingsFinal={overrides.standingsFinal ?? false}
+        selfTeamNumber={2}
         koBracket={overrides.koBracket ?? { kind: 'ready', data: koData }}
         truncated={overrides.truncated ?? false}
         participantCount={72}
@@ -195,6 +182,8 @@ describe('BracketPage', () => {
         stages={[LEAGUE, KNOCKOUT]}
         currentStageId={LEAGUE.id}
         standings={standings.map((row) => ({ ...row, isSelf: false }))}
+        standingsStageName="予選リーグ"
+        standingsFinal={false}
         koBracket={{ kind: 'ready', data: koData }}
         truncated={false}
         participantCount={72}
@@ -217,16 +206,15 @@ describe('BracketPage', () => {
     renderPage();
 
     // 初期状態は予選リーグ側
-    expect(screen.getByText('順位表（暫定）')).toBeInTheDocument();
     expect(screen.queryByText('3位決定戦')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '決勝トーナメント' }));
 
-    expect(screen.queryByText('順位表（暫定）')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '予選リーグの表' })).not.toBeInTheDocument();
     expect(screen.getByText('3位決定戦')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '予選リーグ' }));
-    expect(screen.getByText('順位表（暫定）')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '予選リーグの表' })).toBeInTheDocument();
   });
 
   test('マスを押すと詳細が下から出て、その対戦の試合一覧が並ぶ。「閉じる」で閉じる', () => {
@@ -346,11 +334,15 @@ describe('段が 2 つある大会（前哨戦と団体戦）', () => {
     expect(screen.getByRole('heading', { name: '団体戦の表' })).toBeInTheDocument();
   });
 
-  test('順位表はどちらの段のタブでも下に出る', () => {
-    renderPage(two);
-    fireEvent.click(screen.getByRole('button', { name: '団体戦' }));
+  test('順位表は段のタブに関係なく、画面のいちばん下に 1 つだけ出る', () => {
+    const { container } = renderPage({ ...two, stages: [warmup, battle, KNOCKOUT] });
 
-    expect(screen.getByText('順位表（暫定）')).toBeInTheDocument();
+    for (const name of ['前哨戦', '団体戦', '決勝トーナメント']) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      const headings = screen.getAllByRole('heading', { name: '順位表（暫定）' });
+      expect(headings).toHaveLength(1);
+      expect(container.firstElementChild?.lastElementChild).toContainElement(headings[0]);
+    }
   });
 
   test('トーナメントの段が無い大会では「決勝トーナメント」の文字が画面に出ない', () => {
@@ -364,5 +356,35 @@ describe('段が 2 つある大会（前哨戦と団体戦）', () => {
 
     expect(screen.queryByRole('button', { name: '前哨戦' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '前哨戦の表' })).toBeInTheDocument();
+  });
+});
+
+describe('順位の公開前（仕様 2026-12-30-fifth-rules.md）', () => {
+  test('順位表の代わりに案内が出て、星取表は結果を出さない。自分のチームの札は残る', () => {
+    const { gamesWonA, gamesWonB, ...card } = leagueCards[0];
+    void gamesWonA;
+    void gamesWonB;
+    renderPage({ standings: null, cards: [card] });
+
+    expect(screen.getByText('順位は閉会式で発表します')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /勝ち|負け/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/○ 勝ち/)).not.toBeInTheDocument();
+    expect(screen.getByText('自分：愛知中央')).toBeInTheDocument();
+  });
+
+  test('じゃんけんの案内は、数える試合がすべて終わってから出る', () => {
+    const tied = standings.map((row) => ({ ...row, rank: 1 }));
+    const { unmount } = renderPage({ standings: tied });
+    expect(screen.queryByText(/じゃんけん/)).not.toBeInTheDocument();
+    unmount();
+
+    renderPage({ standings: tied, standingsFinal: true });
+    expect(screen.getByText('同順位は会場のじゃんけんで決めます')).toBeInTheDocument();
+  });
+
+  test('管理者には「参加者にはまだ見えません」を添える', () => {
+    renderPage({ standingsAdminOnly: true });
+
+    expect(screen.getByText('参加者にはまだ見えません')).toBeInTheDocument();
   });
 });

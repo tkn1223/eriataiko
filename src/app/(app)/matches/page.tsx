@@ -1,6 +1,7 @@
 import { blockedScreen } from '@/app/(app)/blocked';
 import { findCurrentCompetitionId } from '@/db/me';
 import { findMatchesBoardData } from '@/db/matches-board';
+import { standingsVisibility } from '@/domain/release';
 import { checkPageAccess } from '@/server/page-access';
 import { matchesLoadFailure } from '@/app/(app)/matches/load-failure';
 import { MatchesPage } from '@/ui/matches/matches-page';
@@ -46,6 +47,7 @@ export default async function Page({ searchParams }: PageProps<'/matches'>) {
       stageLabel={state.view.stageLabel}
       completedMatches={state.view.completedMatches}
       totalMatches={state.view.totalMatches}
+      hideTeamRecord={standingsVisibility(access.release, access.isAdmin) === 'hidden'}
     />
   );
 }

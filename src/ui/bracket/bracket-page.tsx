@@ -22,7 +22,16 @@ type Props = {
   stages: BracketStage[];
   /** 最初に開くタブの段。 */
   currentStageId: string | null;
-  standings: StandingRow[];
+  /** 順位の公開前は null（星取表も勝ち負けを出さない）。 */
+  standings: StandingRow[] | null;
+  /** 順位の①を数える段の名前。 */
+  standingsStageName: string;
+  /** 管理者にだけ見えている（参加者には公開前）。 */
+  standingsAdminOnly?: boolean;
+  /** 順位に数える試合がすべて終わった。 */
+  standingsFinal: boolean;
+  /** 自分のチームの番号。観戦者・チームに入っていない人は無い。 */
+  selfTeamNumber?: number;
   koBracket: KoBracketView;
   /** 読む上限を超えて、星取表や順位が出しきれていないかもしれない。 */
   truncated: boolean;
@@ -44,6 +53,10 @@ export function BracketPage({
   stages,
   currentStageId,
   standings,
+  standingsStageName,
+  standingsAdminOnly,
+  standingsFinal,
+  selfTeamNumber,
   koBracket,
   truncated,
   participantCount,
@@ -56,8 +69,6 @@ export function BracketPage({
   const stage = tabs.find((candidate) => candidate.id === selectedStageId) ?? tabs[0];
   const [selectedCard, setSelectedCard] = useState<LeagueCard | null>(null);
 
-  // 「自分のチーム」は順位表の自分の行（isSelf）から求める。観戦者・チームなしはどの行も false で、無い。
-  const selfTeamNumber = standings.find((row) => row.isSelf)?.teamNumber;
   const selfTeamName = teams.find((team) => team.number === selfTeamNumber)?.name;
 
   return (
@@ -95,20 +106,27 @@ export function BracketPage({
       {stage?.format === 'knockout' ? (
         <KoBracketOrNotice view={koBracket} selfTeamNumber={selfTeamNumber} />
       ) : (
-        <>
-          {stage && (
-            <LeagueMatrix
-              stageName={stage.name}
-              teams={teams}
-              cards={leagueCards.filter((card) => card.stageId === stage.id)}
-              onSelectCard={setSelectedCard}
-              selfTeamNumber={selfTeamNumber}
-              selfTeamName={selfTeamName}
-            />
-          )}
-          <StandingsTable teams={teams} rows={standings} />
-        </>
+        stage && (
+          <LeagueMatrix
+            stageName={stage.name}
+            teams={teams}
+            cards={leagueCards.filter((card) => card.stageId === stage.id)}
+            onSelectCard={setSelectedCard}
+            selfTeamNumber={selfTeamNumber}
+            selfTeamName={selfTeamName}
+            resultsHidden={standings === null}
+          />
+        )
       )}
+
+      {/* 順位は段ごとではなく大会で 1 つなので、どのタブでもいちばん下に出す */}
+      <StandingsTable
+        teams={teams}
+        rows={standings}
+        stageName={standingsStageName}
+        adminOnly={standingsAdminOnly}
+        isFinal={standingsFinal}
+      />
 
       <CardDetailSheet
         stageName={stage?.name ?? ''}

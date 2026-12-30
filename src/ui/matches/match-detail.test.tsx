@@ -237,7 +237,7 @@ describe('2c 訂正のあと', () => {
   test('上に緑の帯「訂正しました」が出る。出ていないときは出ない', () => {
     const { unmount } = renderDetail('m-2', { corrected: 2 });
     expect(screen.getByRole('status')).toHaveTextContent('訂正しました');
-    expect(screen.getByRole('status')).toHaveTextContent('対戦表・順位も更新済み');
+    expect(screen.getByRole('status')).toHaveTextContent('対戦表も更新済み');
     unmount();
 
     renderDetail('m-2');

@@ -359,7 +359,7 @@ export function MatchDetail({
             <path d="M5 12.5l4.5 4.5L19 7.5" />
           </svg>
           訂正しました
-          <span className="ml-auto text-[12px] font-bold">対戦表・順位も更新済み</span>
+          <span className="ml-auto text-[12px] font-bold">対戦表も更新済み</span>
         </div>
       )}
 

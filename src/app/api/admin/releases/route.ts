@@ -11,7 +11,7 @@ import {
 } from '@/server/route-helpers';
 
 const releaseSchema = z.object({
-  target: z.enum(['participants', 'draw', 'entry']),
+  target: z.enum(['participants', 'draw', 'entry', 'standings']),
   released: z.boolean(),
 });
 
@@ -24,6 +24,8 @@ function updateOf(target: ReleaseTarget, released: boolean) {
       return { draw_released: released };
     case 'entry':
       return { entry_released: released };
+    case 'standings':
+      return { standings_released: released };
   }
 }
 
@@ -39,7 +41,7 @@ export async function PUT(request: Request) {
 
     const { data: competition, error: readError } = await supabase
       .from('competitions')
-      .select('id, participants_released, draw_released, entry_released')
+      .select('id, participants_released, draw_released, entry_released, standings_released')
       .eq('is_current', true)
       .limit(1)
       .maybeSingle();
@@ -51,6 +53,7 @@ export async function PUT(request: Request) {
         participantsReleased: competition.participants_released,
         drawReleased: competition.draw_released,
         entryReleased: competition.entry_released,
+        standingsReleased: competition.standings_released,
       },
       target,
       released
@@ -65,7 +68,7 @@ export async function PUT(request: Request) {
     if (error?.code === CHECK_VIOLATION) {
       throw new ApiError(
         409,
-        '「当日の入場」は「組み合わせ」を公開している間だけ公開できます。画面を開き直してください。'
+        '「当日の入場」と「順位」は、「組み合わせ」を公開している間だけ公開できます。画面を開き直してください。'
       );
     }
     if (error) throw error;

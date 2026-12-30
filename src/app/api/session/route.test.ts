@@ -37,7 +37,12 @@ const released = (entryReleased: boolean) =>
   vi.mocked(findCurrentCompetition).mockResolvedValue({
     id: 'c1',
     name: '大会',
-    release: { participantsReleased: true, drawReleased: true, entryReleased },
+    release: {
+      participantsReleased: true,
+      drawReleased: true,
+      entryReleased,
+      standingsReleased: false,
+    },
   });
 
 beforeEach(() => {

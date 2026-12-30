@@ -2,7 +2,7 @@ import { blockedScreen } from '@/app/(app)/blocked';
 import { findBracketData } from '@/db/bracket';
 import { findCurrentCompetition } from '@/db/competition';
 import { countListedParticipants } from '@/db/participants';
-import { showsParticipantsEntrance } from '@/domain/release';
+import { showsParticipantsEntrance, standingsVisibility } from '@/domain/release';
 import { checkPageAccess } from '@/server/page-access';
 import { loadBracketPage } from '@/usecases/load-bracket-page';
 import { BracketPage } from '@/ui/bracket/bracket-page';
@@ -48,9 +48,12 @@ export default async function Page() {
     ? showsParticipantsEntrance(access.release, access.isAdmin)
     : true;
 
+  const standings = standingsVisibility(access.release, access.isAdmin);
+
   const state = await loadBracketPage(
     { findCurrentCompetition, findBracketData, countListedParticipants },
-    access.session
+    access.session,
+    { hideTotals: standings === 'hidden' }
   );
 
   if (state.kind === 'connection-error') {
@@ -86,6 +89,10 @@ export default async function Page() {
       stages={state.view.stages}
       currentStageId={state.view.currentStageId}
       standings={state.view.standings}
+      standingsStageName={state.view.standingsStageName}
+      standingsAdminOnly={standings === 'admin-only'}
+      standingsFinal={state.view.standingsFinal}
+      selfTeamNumber={state.view.selfTeamNumber ?? undefined}
       koBracket={state.view.koBracket}
       truncated={state.view.truncated}
       participantCount={showParticipantsLink ? state.participantCount : null}

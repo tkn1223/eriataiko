@@ -8,7 +8,10 @@ import {
 } from '@/server/admin-session';
 import { ApiError, parseBody, toErrorResponse } from '@/server/route-helpers';
 
-const loginSchema = z.object({ passcode: z.string() });
+// ログイン前の誰でも叩ける入口なので、とても長い文字を照合の計算に回さない
+const loginSchema = z.object({
+  passcode: z.string().max(200, { message: '暗証番号が長すぎます' }),
+});
 
 /** 管理者ログイン。 */
 export async function POST(request: Request) {

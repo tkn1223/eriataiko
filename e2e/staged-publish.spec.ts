@@ -80,13 +80,17 @@ const paths = () => [
   '/admin/releases',
 ];
 
-/** 返ってくる HTML と、画面の移動で受け取る中身（RSC）の両方から、名前を探す。 */
+/** 返ってくる HTML と、画面の移動で受け取る中身（RSC）。 */
+async function bodiesOf(page: Page, path: string) {
+  return {
+    html: await (await page.request.get(path)).text(),
+    rsc: await (await page.request.get(path, { headers: { RSC: '1' } })).text(),
+  };
+}
+
 async function leakedNames(page: Page, path: string) {
-  const bodies = [
-    await (await page.request.get(path)).text(),
-    await (await page.request.get(path, { headers: { RSC: '1' } })).text(),
-  ];
-  return secrets.filter((secret) => bodies.some((body) => body.includes(secret)));
+  const { html, rsc } = await bodiesOf(page, path);
+  return secrets.filter((secret) => html.includes(secret) || rsc.includes(secret));
 }
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'メインメニュー' });
@@ -101,12 +105,19 @@ async function loginAsAdmin(page: Page) {
   expect(response.status()).toBe(200);
 }
 
-test('公開しているときは名前が HTML に入る（下の調べ方が効いていることの確認）', async ({
+test('公開しているときは名前が HTML にも RSC にも入る（下の調べ方が効いていることの確認）', async ({
   page,
 }) => {
   await enterAsViewer(page);
   for (const path of ['/participants', '/bracket', '/matches', '/courts', '/me']) {
-    expect(await leakedNames(page, path), path).not.toEqual([]);
+    const { html, rsc } = await bodiesOf(page, path);
+    expect(rsc, path).not.toContain('<!DOCTYPE html>');
+    for (const body of [html, rsc]) {
+      expect(
+        secrets.some((secret) => body.includes(secret)),
+        path
+      ).toBe(true);
+    }
   }
 });
 
@@ -175,6 +186,43 @@ test('組み合わせを公開すると、未入場のまま対戦表・進行�
     'page'
   );
   await expect(page.getByRole('main').getByRole('link', { name: '対戦表' })).toHaveCount(0);
+});
+
+test('組み合わせだけ公開中は、前の入場の Cookie が残る選手も訂正できない。管理者は開ける', async ({
+  page,
+}) => {
+  const idOf = async (status: 'done' | 'waiting') => {
+    const { data, error } = await admin
+      .from('matches')
+      .select('id, matchups!inner(stages!inner(competition_id))')
+      .eq('matchups.stages.competition_id', competitionId)
+      .eq('status', status)
+      .not('court_number', 'is', null)
+      .limit(1)
+      .single();
+    if (error) throw new Error(error.message);
+    return data.id;
+  };
+  const [doneId, waitingId] = await Promise.all([idOf('done'), idOf('waiting')]);
+  const correctLink = page.getByRole('link', { name: '得点を訂正する' });
+  const courtsLink = page.getByRole('link', { name: /試合速報を開く/ });
+
+  await enterAsPlayer(page, '愛知南', 'さとう');
+  await setRelease(true, true, false);
+  await page.goto(`/matches/${doneId}/correct`);
+  await expect(page).toHaveURL(new RegExp(`/matches/${doneId}$`));
+  await expect(page.getByTestId('result-table')).toBeVisible();
+  await expect(correctLink).toHaveCount(0);
+  await page.goto(`/matches/${waitingId}`);
+  await expect(page.getByTestId('match-detail-card')).toBeVisible();
+  await expect(courtsLink).toHaveCount(0);
+
+  await loginAsAdmin(page);
+  await page.goto(`/matches/${waitingId}`);
+  await expect(courtsLink).toBeVisible();
+  await page.goto(`/matches/${doneId}`);
+  await correctLink.click();
+  await expect(page).toHaveURL(new RegExp(`/matches/${doneId}/correct$`));
 });
 
 test('参加者一覧を公開前に戻すと、対戦表の中の入口も消え、/ は進行表になる', async ({ page }) => {

@@ -4,7 +4,7 @@ import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
 import { TOURNAMENT_NAME } from '@/config/tournament';
 import { findCurrentCompetition } from '@/db/competition';
 import { findEntryOptions, type EntryOptions } from '@/db/entry-options';
-import { canEnter } from '@/domain/release';
+import { isMatchDayOpen } from '@/domain/release';
 import { isAdmin } from '@/server/admin-session';
 import { getSession, type Session } from '@/server/session';
 import { redirect } from 'next/navigation';
@@ -24,7 +24,7 @@ export default async function EnterPage() {
     session = await getSession();
     admin = await isAdmin();
     const competition = await findCurrentCompetition();
-    closed = competition !== null && !canEnter(competition.release, admin);
+    closed = competition !== null && !isMatchDayOpen(competition.release, admin);
     // **名前を読むのは、見せてよいと分かってから。**
     if (!session && !closed) options = await findEntryOptions();
   } catch (error) {

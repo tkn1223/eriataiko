@@ -253,6 +253,7 @@ export function EntryGate({
           </p>
         )}
 
+        {/* 囲まずに置くと、サーバーから渡した部品に React の key の警告が出る */}
         {footer && <div>{footer}</div>}
       </div>
     </div>

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import {
-  canEnter,
   decideAccess,
   homePath,
+  isMatchDayOpen,
   menuHrefs,
   releaseChangeError,
   showsBackToBracket,
@@ -85,11 +85,11 @@ describe('見せてよいかの決め方', () => {
   });
 });
 
-describe('入場できるか', () => {
+describe('当日のもの（入場・試合速報・点の入力）を使えるか', () => {
   test('当日の入場を公開するまでは、管理者だけ', () => {
-    expect(canEnter(DRAW, false)).toBe(false);
-    expect(canEnter(DRAW, true)).toBe(true);
-    expect(canEnter(ENTRY, false)).toBe(true);
+    expect(isMatchDayOpen(DRAW, false)).toBe(false);
+    expect(isMatchDayOpen(DRAW, true)).toBe(true);
+    expect(isMatchDayOpen(ENTRY, false)).toBe(true);
   });
 });
 

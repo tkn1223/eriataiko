@@ -27,8 +27,10 @@ type Props = {
   matchId: string;
   /** 参加者の id → 入力担当の名前「ケイ（もりの）」。 */
   scorerNames: Record<string, string>;
-  /** ［得点を訂正する］を出すか。選手として入った人だけ true。 */
+  /** ［得点を訂正する］を出すか。選手として入った人だけ true（当日の入場が公開前なら false）。 */
   canCorrect: boolean;
+  /** 試合速報への入り口を出すか。当日の入場が公開前なら、押した先が見られないので出さない。 */
+  showCourtsLink: boolean;
   /** 訂正を終えて戻ってきたとき、直したゲーム番号（0 は点を直していない）。通常は null。 */
   corrected: number | null;
   stageLabel: string;
@@ -274,6 +276,7 @@ export function MatchDetail({
   matchId,
   scorerNames,
   canCorrect,
+  showCourtsLink,
   corrected,
   stageLabel,
   completedMatches,
@@ -394,7 +397,7 @@ export function MatchDetail({
         ) : (
           <>
             <LiveBoard match={match} />
-            {match.courtNumber !== null && (
+            {showCourtsLink && match.courtNumber !== null && (
               <Link
                 href={`/courts#court-${match.courtNumber}`}
                 className="btn-plus flex min-h-12 items-center justify-center gap-2 rounded-xl text-[15px] font-bold"

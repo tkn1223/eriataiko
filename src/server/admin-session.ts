@@ -21,12 +21,12 @@ const MIN_PASSCODE_LENGTH = 8;
 /**
  * 前後の空白を落とし、文字の表し方を 1 通りに揃える。
  *
- * **日本語の暗証番号のために NFC で正規化している。** 「が」は 1 文字で持つ形と
- * 「か」＋濁点の 2 文字で持つ形があり、端末や入力方法でどちらが届くか変わる。
- * 正規化しないと、正しく入れたのに弾かれる。
+ * **日本語の暗証番号のために NFKC で正規化している。** 濁点の持ち方（「が」と「か」＋濁点）も
+ * 全角・半角（「２０２７」と「2027」）も、端末や入力方法でどちらが届くか変わる。
+ * そろえないと、正しく入れたのに弾かれる。
  */
 function normalize(value: string) {
-  return value.trim().normalize('NFC');
+  return value.trim().normalize('NFKC');
 }
 
 export function isAdminLoginReady() {

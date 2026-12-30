@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ApiError, logWrite, parseBody, toErrorResponse } from '@/server/route-helpers';
 import { findCurrentCompetition } from '@/db/competition';
-import { canEnter } from '@/domain/release';
+import { isMatchDayOpen } from '@/domain/release';
 import { isAdmin } from '@/server/admin-session';
 import { createSession, destroySession, getSession } from '@/server/session';
 import { getSupabaseAdminClient } from '@/db/admin';
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
 
     // 画面を隠すだけだと、URL を知っている人が公開前に入場して点を入れられる
     const competition = await findCurrentCompetition();
-    if (competition && !canEnter(competition.release, await isAdmin())) {
+    if (competition && !isMatchDayOpen(competition.release, await isAdmin())) {
       throw new ApiError(403, '当日の入場はまだ公開されていません。大会当日に開いてください。');
     }
 

@@ -1,8 +1,13 @@
 name: テスト
 
 # いつ動くか:
-#   - develop / main に向けて PR を作ったとき
-#   - develop / main にマージされたとき
+#   - develop に向けて PR を作ったとき（作っている人が、取り込む前に赤に気づくため）
+#   - main にマージされたとき（公開のボタンが見るのはこの結果だけ）
+#   - 手で動かしたとき（確認用に develop から公開する前など）
+#
+# **develop に入れたとき・main への PR を作ったときは走らせない。** 中身は PR のときと同じで、
+# 同じテストを 4 回流していた（2026-12-30 にやめた）。2 本の PR を続けて入れたせいで
+# develop が赤くなっても、main に入れたときのテストで止まり、赤いまま公開はされない。
 #
 # **公開はしない。** 公開は「公開する」ワークフロー（deploy.yml）を
 # 人が手で動かしたときだけ走る。
@@ -15,9 +20,10 @@ name: テスト
 
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop]
   push:
-    branches: [develop, main]
+    branches: [main]
+  workflow_dispatch:
 
 # 同じブランチに続けて push したら、古い実行は打ち切る。
 # 最新のコードだけ確かめれば十分なので、待ち時間を無駄にしない。

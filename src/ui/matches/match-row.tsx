@@ -6,6 +6,7 @@ import {
   isUndecided,
   MineDot,
   pairNameOf,
+  RefereeLine,
   RetiredBadge,
   TeamNameTag,
   TeamSwatch,
@@ -14,7 +15,7 @@ import type { BoardMatch } from '@/ui/matches/types';
 
 type Props = {
   match: BoardMatch;
-  /** 行の上に出す場所（「コート1」）。探す画面（1c）で、どのコートの試合かを見せるのに使う。 */
+  /** 行の上に出す場所（「Aコート」）。探す画面（1c）で、どのコートの試合かを見せるのに使う。 */
   location?: string;
 };
 
@@ -107,14 +108,15 @@ function TeamLine({
   );
 }
 
-/** 行の上に出す小さな一言。試合中は緑、未定の枠は「◯◯ ・ 予選の結果で決まる」。 */
+/** 行の上に出す小さな一言。試合中は緑、未定の枠は「◯◯ ・ それまでの結果で決まる」。 */
 function captionOf(match: BoardMatch, location: string | undefined): string | null {
   if (match.status === 'live') {
     const shown = defaultShownGame(match.scores, match.maxGameCount);
     return `試合中 ・ ${location ? `${location} ・ ` : ''}第${shown}ゲーム`;
   }
   const undecided = isUndecided(match.teamA) || isUndecided(match.teamB);
-  if (undecided && match.status === 'waiting') return `${match.roundLabel} ・ 予選の結果で決まる`;
+  if (undecided && match.status === 'waiting')
+    return `${match.roundLabel} ・ それまでの結果で決まる`;
   return location ?? null;
 }
 
@@ -185,6 +187,7 @@ export function MatchRow({ match, location }: Props) {
             />
             <ScoreLine testId={`${testId}-scoreline-B`} match={match} side="B" />
           </div>
+          {!done && <RefereeLine match={match} />}
         </div>
 
         <span aria-hidden="true" className="text-[20px] leading-none text-[#b5b0a8]">

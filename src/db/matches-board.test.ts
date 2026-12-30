@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { getSupabaseAdminClient } from '@/db/admin';
 import { findMatchesBoardData, MAX_BOARD_MATCHES } from '@/db/matches-board';
@@ -224,6 +225,52 @@ afterAll(async () => {
 });
 
 describe('findMatchesBoardData', () => {
+  test('その大会の試合の審判だけが読める（ほかの大会の審判は混ざらない）', async () => {
+    // 表の名前を変数で渡すので、型の無いクライアントとして使う
+    const untyped = admin as unknown as SupabaseClient;
+    const made = async (table: string, row: Record<string, unknown>) => {
+      const { data, error } = await untyped.from(table).insert(row).select('id').single();
+      expect(error, `${table} の準備に失敗: ${error?.message}`).toBeNull();
+      return data!.id as string;
+    };
+    const otherCompetitionId = await made('competitions', {
+      name: `${tag} ほかの大会`,
+      held_on: '2027-07-02',
+    });
+
+    try {
+      const inOther = { competition_id: otherCompetitionId };
+      const otherMatchId = await made('matches', {
+        matchup_id: await made('matchups', {
+          stage_id: await made('stages', { ...inOther, name: '団体戦', format: 'league' }),
+          round_name: '1回戦',
+          side_a_slot_label: 'あ',
+          side_b_slot_label: 'い',
+        }),
+        division_id: await made('divisions', { ...inOther, name: '1部' }),
+        order_in_matchup: 1,
+      });
+      await made('match_referees', {
+        match_id: otherMatchId,
+        participant_id: await made('participants', { ...inOther, player_id: myPlayerId }),
+        role: 'umpire',
+      });
+      await made('match_referees', {
+        match_id: waitingMatchId,
+        participant_id: myParticipantId,
+        role: 'umpire',
+      });
+
+      const data = await findMatchesBoardData(competitionId, null);
+
+      expect(data.referees).toEqual([
+        { matchId: waitingMatchId, participantId: myParticipantId, role: 'umpire' },
+      ]);
+    } finally {
+      await admin.from('competitions').delete().eq('id', otherCompetitionId);
+    }
+  });
+
   test('終わった・進行中・これからの試合が、全部読める', async () => {
     const data = await findMatchesBoardData(competitionId, myPlayerId);
 

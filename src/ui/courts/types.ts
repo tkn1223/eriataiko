@@ -182,7 +182,16 @@ export type MatchSyncState = ScoreSyncStatus & {
  */
 export type CourtMatchStatus = 'waiting' | 'live' | 'done';
 
+/** 試合の審判の名前。決まっていない役は null。 */
+export type MatchReferees = {
+  /** 主審（得点を入力する人）。 */
+  umpire: string | null;
+  lineJudge: string | null;
+};
+
 export type CourtMatch = {
+  /** 進行表だけが持つ（試合速報は読まない）。審判の無い試合には付かない。 */
+  referees?: MatchReferees;
   matchId: string;
   status: CourtMatchStatus;
   /** `matches.ending`。棄権の印（'retired_side_a' / 'retired_side_b'）。普通は 'normal'。 */

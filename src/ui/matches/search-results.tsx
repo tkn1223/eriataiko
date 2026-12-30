@@ -1,14 +1,15 @@
+import { courtName } from '@/domain/court-name';
 import { MatchRow } from '@/ui/matches/match-row';
 import { searchMatches } from '@/ui/matches/search-matches';
 import type { BoardMatch } from '@/ui/matches/types';
 
 function locationOf(match: BoardMatch): string | undefined {
-  return match.courtNumber === null ? undefined : `コート${match.courtNumber}`;
+  return match.courtNumber === null ? undefined : courtName(match.courtNumber);
 }
 
 /**
  * 1c 探すの結果。入力するとすぐ下に出る（候補を選ぶ段は挟まない）。
- * 「試合中」→「これから」→「終わった試合 ・ ◯勝◯敗」の順で、行の上に「コート1」などの場所を出す。
+ * 「試合中」→「これから」→「終わった試合 ・ ◯勝◯敗」の順で、行の上に「Aコート」などの場所を出す。
  * 入力が空のうちは何も出さない（探す欄だけが開いている）。
  */
 export function SearchResults({ board, query }: { board: BoardMatch[]; query: string }) {

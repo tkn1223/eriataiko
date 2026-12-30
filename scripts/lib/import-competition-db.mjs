@@ -124,6 +124,13 @@ export async function checkImportable(db, plan) {
     );
   }
 
+  const referees = await db.from('match_referees').select('id').limit(1);
+  if (referees.error) {
+    throw new ImportBlockedError(
+      `審判の表を確かめられませんでした（${referees.error.message}）。何も書き換えずに止めました。先に npm run db:push で表の変更を反映したか確かめてください。`
+    );
+  }
+
   const found = must(
     await db.from('competitions').select('id').eq('held_on', plan.competition.heldOn).limit(5),
     '大会の検索'
@@ -332,12 +339,18 @@ export async function importCompetition(db, plan) {
   );
   const matches = await insertAll(db, 'matches', matchRows);
 
+  const matchIdOf = (
+    /** @type {import('./competition-csv.mjs').PlanMatchup} */ m,
+    /** @type {import('./competition-csv.mjs').PlanMatch} */ match
+  ) =>
+    matches.find(
+      (row) => row.matchup_id === matchupId(m) && row.order_in_matchup === match.orderInMatchup
+    ).id;
+
   // ---- 出場者 ----
   const playerRows = plan.matchups.flatMap((m) =>
     m.matches.flatMap((match) => {
-      const matchId = matches.find(
-        (row) => row.matchup_id === matchupId(m) && row.order_in_matchup === match.orderInMatchup
-      ).id;
+      const matchId = matchIdOf(m, match);
       return [
         ...match.sideA.map((number, index) => ({ side: 'a', number, index })),
         ...match.sideB.map((number, index) => ({ side: 'b', number, index })),
@@ -350,6 +363,23 @@ export async function importCompetition(db, plan) {
     })
   );
   await insertAll(db, 'match_players', playerRows);
+
+  // ---- 審判 ----
+  const refereeRows = plan.matchups.flatMap((m) =>
+    m.matches.flatMap((match) =>
+      [
+        { role: 'umpire', number: match.umpire },
+        { role: 'line_judge', number: match.lineJudge },
+      ]
+        .filter(({ number }) => number !== null)
+        .map(({ role, number }) => ({
+          match_id: matchIdOf(m, match),
+          participant_id: participantIdByNumber.get(/** @type {number} */ (number)),
+          role,
+        }))
+    )
+  );
+  await insertAll(db, 'match_referees', refereeRows);
 
   return {
     competitionId,
@@ -364,6 +394,7 @@ export async function importCompetition(db, plan) {
       対戦: matchups.length,
       試合: matches.length,
       出場者: playerRows.length,
+      審判: refereeRows.length,
     },
   };
 }

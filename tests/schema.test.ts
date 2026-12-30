@@ -793,3 +793,43 @@ describe('お知らせの宛先（push_subscriptions）', () => {
     expect(data!.updated_at).toBeTruthy();
   });
 });
+
+describe('審判（match_referees）', () => {
+  const referee = (matchId: string, index: number, role: string) => ({
+    match_id: matchId,
+    participant_id: ids.participantIds[index],
+    role,
+  });
+
+  test('1 試合に主審と線審を 1 人ずつ入れられる', async () => {
+    const matchId = await makeMatch();
+
+    const { error } = await admin
+      .from('match_referees')
+      .insert([referee(matchId, 0, 'umpire'), referee(matchId, 1, 'line_judge')]);
+    expect(error).toBeNull();
+  });
+
+  test('知らない役割・同じ役割の 2 人目・同じ人の 2 役は入らない', async () => {
+    const matchId = await makeMatch();
+    await insertOne('match_referees', referee(matchId, 0, 'umpire'));
+
+    for (const row of [
+      referee(matchId, 1, 'scorer'),
+      referee(matchId, 1, 'umpire'),
+      referee(matchId, 0, 'line_judge'),
+    ]) {
+      expect((await admin.from('match_referees').insert(row)).error).not.toBeNull();
+    }
+  });
+
+  test('試合を消すと、審判の行も消える', async () => {
+    const matchId = await makeMatch();
+    await insertOne('match_referees', referee(matchId, 0, 'umpire'));
+
+    await admin.from('matches').delete().eq('id', matchId);
+
+    const { data } = await admin.from('match_referees').select('id').eq('match_id', matchId);
+    expect(data).toEqual([]);
+  });
+});

@@ -495,3 +495,47 @@ describe('選手だけの取り込みと自己紹介', () => {
     );
   });
 });
+
+describe('審判を取り込む（仕様 2026-12-30-fifth-rules.md）', () => {
+  function planWithReferees() {
+    const plan = samplePlan(DATE_A);
+    const [first] = plan.matchups[0].matches;
+    first.umpire = 5013;
+    first.lineJudge = 5025;
+    return plan;
+  }
+
+  async function refereesOf(competitionId: string) {
+    const { data, error } = await admin
+      .from('match_referees')
+      .select('role, participants!inner(competition_id, players!inner(player_number))')
+      .eq('participants.competition_id', competitionId)
+      .order('role')
+      .limit(10);
+    expect(error).toBeNull();
+    // 型の無いクライアントは埋め込みを配列と推測するので、実際の形（1 件）に合わせて読む
+    const rows = data as unknown as {
+      role: string;
+      participants: { players: { player_number: number } };
+    }[];
+    return rows.map((row) => [row.role, row.participants.players.player_number]);
+  }
+
+  test('主審・線審が match_referees に入り、入れ直すと新しい審判だけになる', async () => {
+    const first = await importCompetition(admin, planWithReferees());
+    expect(first.counts['審判']).toBe(2);
+    expect(await refereesOf(first.competitionId)).toEqual([
+      ['line_judge', 5025],
+      ['umpire', 5013],
+    ]);
+
+    // 線審をやめて、主審を別の人にする
+    const changed = planWithReferees();
+    changed.matchups[0].matches[0].umpire = 5025;
+    changed.matchups[0].matches[0].lineJudge = null;
+    const second = await importCompetition(admin, changed);
+
+    expect(second.competitionId).toBe(first.competitionId);
+    expect(await refereesOf(second.competitionId)).toEqual([['umpire', 5025]]);
+  });
+});

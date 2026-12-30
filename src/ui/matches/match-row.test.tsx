@@ -106,7 +106,7 @@ describe('MatchRow', () => {
     expect(screen.getByTestId('match-row-m-9-scoreline-A')).toBeEmptyDOMElement();
   });
 
-  test('出場者が決まっていない枠は空枠の名前（予選1位）と「予選の結果で決まる」が出る', () => {
+  test('出場者が決まっていない枠は空枠の名前（予選1位）と「それまでの結果で決まる」が出る', () => {
     renderRow({
       status: 'waiting',
       roundLabel: '準決勝',
@@ -116,13 +116,13 @@ describe('MatchRow', () => {
 
     expect(screen.getByText('予選1位')).toBeInTheDocument();
     expect(screen.getByText('予選4位')).toBeInTheDocument();
-    expect(screen.getByText('準決勝 ・ 予選の結果で決まる')).toBeInTheDocument();
+    expect(screen.getByText('準決勝 ・ それまでの結果で決まる')).toBeInTheDocument();
   });
 
-  test('場所（コート1）を渡すと行の上に出る（探す画面用）', () => {
-    renderRow({ status: 'done' }, { location: 'コート1' });
+  test('場所（Aコート）を渡すと行の上に出る（探す画面用）', () => {
+    renderRow({ status: 'done' }, { location: 'Aコート' });
 
-    expect(screen.getByText('コート1')).toBeInTheDocument();
+    expect(screen.getByText('Aコート')).toBeInTheDocument();
   });
 
   test('自分の試合の行は金の枠、自分が出る側の名前の横に金の点が付く', () => {
@@ -135,5 +135,32 @@ describe('MatchRow', () => {
     expect(
       within(screen.getByTestId('match-row-m-9-line-B')).queryByRole('img', { name: 'あなた' })
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('審判の名前（仕様 2026-12-30-fifth-rules.md）', () => {
+  const referees = { umpire: 'しゅしん', lineJudge: 'せんしん' };
+
+  test.each(['waiting', 'live'] as const)('%s の試合の行に「審判 ◯◯・◯◯」が出る', (status) => {
+    renderRow({ status, referees });
+
+    expect(screen.getByText('審判 しゅしん・せんしん')).toBeInTheDocument();
+  });
+
+  test('終わった試合の行には出ない', () => {
+    renderRow({ status: 'done', referees });
+
+    expect(screen.queryByText(/審判/)).not.toBeInTheDocument();
+  });
+
+  test('片方だけなら、その人の名前だけ出る', () => {
+    renderRow({ referees: { umpire: null, lineJudge: 'せんしん' } });
+    expect(screen.getByText('審判 せんしん')).toBeInTheDocument();
+  });
+
+  test('審判の無い試合には「審判」の文字が出ない', () => {
+    renderRow({});
+
+    expect(screen.queryByText(/審判/)).not.toBeInTheDocument();
   });
 });

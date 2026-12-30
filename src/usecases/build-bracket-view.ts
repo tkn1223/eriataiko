@@ -4,6 +4,7 @@ import {
   type ClassLabel,
   type DivisionRow,
 } from '@/domain/class-labels';
+import { pickCurrentStage } from '@/domain/current-stage';
 import { matchOutcome, matchWinner, retiredSideOf } from '@/domain/match-rules';
 import type { GameScore } from '@/domain/scoring';
 import {
@@ -13,6 +14,7 @@ import {
   type MatchupInput,
 } from '@/domain/standings';
 import type {
+  BracketStage,
   CardMatch,
   CardStatus,
   Champion,
@@ -66,6 +68,8 @@ export type BracketViewMatchRow = {
 /** 対戦（`matchups` の 1 行）。段の種類と並びは段から持ってくる（フラットにして渡す）。 */
 export type BracketViewMatchupRow = {
   id: string;
+  /** その対戦が属する段の `stages.id`。 */
+  stageId: string;
   /** その対戦が属する段の `stages.format`。'league' | 'knockout'。 */
   stageFormat: string;
   stageSortOrder: number;
@@ -79,12 +83,22 @@ export type BracketViewMatchupRow = {
   matches: BracketViewMatchRow[];
 };
 
+/** 段（`stages` の 1 行）。対戦がまだ無い段にもタブを出すので、対戦とは別に受け取る。 */
+export type BracketViewStageRow = {
+  id: string;
+  name: string;
+  /** `stages.format`。'league' | 'knockout'。 */
+  format: string;
+  sortOrder: number;
+};
+
 export type BracketViewInput = {
   /** 選手として入った人のチームの `teams.id`。観戦者・未入場・チームに入っていない人は null。 */
   myTeamId: string | null;
   divisions: BracketViewDivisionRow[];
   teams: BracketViewTeamRow[];
-  /** 予選・決勝の両方の対戦。 */
+  stages: BracketViewStageRow[];
+  /** 総当たり・トーナメントの両方の段の対戦。 */
   matchups: BracketViewMatchupRow[];
   /** 読む上限を超えた（読み切れていない）。黙って欠けさせず、画面で知らせる。 */
   truncated: boolean;
@@ -92,9 +106,14 @@ export type BracketViewInput = {
 
 export type BracketView = {
   teams: Team[];
+  /** 総当たりの段すべての対戦。どの段のものかは `stageId`。 */
   leagueCards: LeagueCard[];
+  /** 段（並び順）。タブと帯の小見出しに使う。 */
+  stages: BracketStage[];
+  /** 最初に開くタブの段。段が無ければ null。 */
+  currentStageId: string | null;
   standings: StandingRow[];
-  /** 予選リーグの対戦が 1 つでも登録されているか。無ければ画面は案内だけを出す。 */
+  /** 総当たりの対戦が 1 つでも登録されているか。無ければ画面は案内だけを出す。 */
   hasLeagueMatchups: boolean;
   koBracket: KoBracketView;
   truncated: boolean;
@@ -178,6 +197,7 @@ function toLeagueCard(
     .map((match) => toCardMatch(match, classLabelById));
   const card = {
     id: matchup.id,
+    stageId: matchup.stageId,
     teamA: teamA.teamNumber,
     teamB: teamB.teamNumber,
     status,
@@ -243,7 +263,8 @@ function championOf(
 function buildKoBracket(
   knockoutMatchups: BracketViewMatchupRow[],
   teamById: Map<string, BracketViewTeamRow>,
-  leagueFinished: boolean
+  leagueFinished: boolean,
+  leagueName: string
 ): KoBracketView {
   if (knockoutMatchups.length === 0) return { kind: 'not-registered' };
   if (knockoutMatchups.length !== KNOCKOUT_MATCHUP_COUNT) {
@@ -259,12 +280,39 @@ function buildKoBracket(
     kind: 'ready',
     data: {
       leagueFinished,
+      leagueName,
       semifinals: [toKoMatch(semifinal1, teamById), toKoMatch(semifinal2, teamById)],
       final: toKoMatch(final, teamById),
       thirdPlace: toKoMatch(thirdPlace, teamById),
       champion: championOf(final, teamById),
     },
   };
+}
+
+/** 段ごとの名前と対戦数。対戦の中の試合が全部終わった対戦を「終了」と数える。 */
+function toBracketStages(
+  stages: BracketViewStageRow[],
+  matchups: BracketViewMatchupRow[]
+): BracketStage[] {
+  return [...stages]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((stage) => {
+      const isLeague = stage.format === LEAGUE_FORMAT;
+      // 総当たりは星取表のマスに置ける対戦（両チームが決まっている）だけを数える
+      const inStage = matchups.filter(
+        (matchup) =>
+          matchup.stageId === stage.id &&
+          (!isLeague || (matchup.sideATeamId !== null && matchup.sideBTeamId !== null))
+      );
+      return {
+        id: stage.id,
+        name: stage.name,
+        format: isLeague ? LEAGUE_FORMAT : KNOCKOUT_FORMAT,
+        finishedCount: inStage.filter((matchup) => statusOfMatchup(matchup.matches) === 'done')
+          .length,
+        totalCount: inStage.length,
+      };
+    });
 }
 
 export function buildBracketView(input: BracketViewInput): BracketView {
@@ -320,12 +368,23 @@ export function buildBracketView(input: BracketViewInput): BracketView {
     leagueMatchups.every((matchup) => matchupResult(matchup.matches.map(toMatchInput)).finished);
   const knockoutMatchups = matchups.filter((matchup) => matchup.stageFormat === KNOCKOUT_FORMAT);
 
+  const startedStageIds = new Set(
+    matchups
+      .filter((matchup) => matchup.matches.some((match) => match.status !== 'waiting'))
+      .map((matchup) => matchup.stageId)
+  );
+  const currentStage = pickCurrentStage(input.stages, (stage) => startedStageIds.has(stage.id));
+  const stages = toBracketStages(input.stages, matchups);
+  const leagueName = stages.filter((stage) => stage.format === LEAGUE_FORMAT).at(-1)?.name ?? '';
+
   return {
+    stages,
+    currentStageId: currentStage?.id ?? null,
     teams: sortedTeams.map((team) => ({ number: team.teamNumber, name: team.name })),
     leagueCards,
     standings,
     hasLeagueMatchups: leagueMatchups.length > 0,
-    koBracket: buildKoBracket(knockoutMatchups, teamById, leagueFinished),
+    koBracket: buildKoBracket(knockoutMatchups, teamById, leagueFinished, leagueName),
     truncated: input.truncated,
   };
 }

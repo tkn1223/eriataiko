@@ -53,6 +53,7 @@ function input(overrides: Partial<MatchesViewInput> = {}): MatchesViewInput {
     myParticipantId: null,
     divisions: DIVISIONS,
     matches: [row()],
+    referees: [],
     stages: [],
     participants: [],
     truncated: false,
@@ -219,5 +220,32 @@ describe('buildMatchesView', () => {
     );
 
     expect(view.scorerNames).toEqual({ 'p-1': 'ケイ（もりの）', 'p-2': '本部' });
+  });
+});
+
+describe('審判（仕様 2026-12-30-fifth-rules.md）', () => {
+  const participants = [
+    { participantId: 'u', playerName: 'しゅしん', teamName: null },
+    { participantId: 'l', playerName: 'せんしん', teamName: null },
+  ];
+
+  test('試合ごとに、主審と線審の名前が入る。審判の無い試合には入らない', () => {
+    const view = buildMatchesView(
+      input({
+        matches: [row({ matchId: 'm1' }), row({ matchId: 'm2' }), row({ matchId: 'm3' })],
+        participants,
+        referees: [
+          { matchId: 'm1', participantId: 'l', role: 'line_judge' },
+          { matchId: 'm1', participantId: 'u', role: 'umpire' },
+          { matchId: 'm2', participantId: 'l', role: 'line_judge' },
+        ],
+      })
+    );
+
+    expect(view.board.map((match) => match.referees)).toEqual([
+      { umpire: 'しゅしん', lineJudge: 'せんしん' },
+      { umpire: null, lineJudge: 'せんしん' },
+      undefined,
+    ]);
   });
 });

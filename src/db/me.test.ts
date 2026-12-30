@@ -216,6 +216,42 @@ describe('findCurrentCompetitionId', () => {
 });
 
 describe('findMyPageData', () => {
+  test('自分が審判をする試合だけが、役割・コート・順番・状態つきで読める（他人の担当は混ざらない）', async () => {
+    const participantIdOf = async (playerId: string) => {
+      const { data } = await admin
+        .from('participants')
+        .select('id')
+        .eq('competition_id', competitionId)
+        .eq('player_id', playerId)
+        .single();
+      return data!.id as string;
+    };
+    const mine = await participantIdOf(myPlayerId);
+    const partner = await participantIdOf(partnerPlayerId);
+    const inserted = await admin.from('match_referees').insert([
+      { match_id: waitingMatchId, participant_id: mine, role: 'line_judge' },
+      // 同じ試合の、もう 1 人の審判と、自分が関わらない試合の審判
+      { match_id: waitingMatchId, participant_id: partner, role: 'umpire' },
+      { match_id: othersMatchId, participant_id: partner, role: 'umpire' },
+    ]);
+    expect(inserted.error).toBeNull();
+
+    try {
+      const data = await findMyPageData(myPlayerId, competitionId);
+      expect(data!.refereeDuties).toEqual([
+        {
+          matchId: waitingMatchId,
+          role: 'line_judge',
+          status: 'waiting',
+          courtNumber: 2,
+          orderInCourt: 3,
+        },
+      ]);
+    } finally {
+      await admin.from('match_referees').delete().in('participant_id', [mine, partner]);
+    }
+  });
+
   test('自分の名前・チーム・部と、自分が出る試合が読める', async () => {
     const data = await findMyPageData(myPlayerId, competitionId);
 

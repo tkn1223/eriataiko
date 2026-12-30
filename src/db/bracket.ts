@@ -75,6 +75,7 @@ export async function findBracketData(
     myTeamId,
     divisions: divisions.rows,
     teams: teams.rows,
+    stages: matchups.stages,
     matchups: matchups.rows,
     truncated: divisions.overflowed || teams.overflowed || matchups.overflowed,
   };
@@ -131,7 +132,7 @@ async function findMatchups(supabase: SupabaseReadClient, competitionId: string)
   const { data, error } = await supabase
     .from('stages')
     .select(
-      `id, format, sort_order,
+      `id, name, format, sort_order,
       matchups(
         id, round_name, sort_order,
         side_a_team_id, side_b_team_id, side_a_slot_label, side_b_slot_label,
@@ -171,6 +172,7 @@ async function findMatchups(supabase: SupabaseReadClient, competitionId: string)
 
       rows.push({
         id: matchup.id,
+        stageId: stage.id,
         stageFormat: stage.format,
         stageSortOrder: stage.sort_order,
         roundName: matchup.round_name,
@@ -207,7 +209,13 @@ async function findMatchups(supabase: SupabaseReadClient, competitionId: string)
     }
   }
 
-  return { rows, overflowed };
+  const stageRows = stages.rows.map((stage) => ({
+    id: stage.id,
+    name: stage.name,
+    format: stage.format,
+    sortOrder: stage.sort_order,
+  }));
+  return { rows, stages: stageRows, overflowed };
 }
 
 /**

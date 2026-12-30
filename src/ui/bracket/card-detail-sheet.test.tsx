@@ -10,6 +10,7 @@ const teams: Team[] = [
 
 const doneCard: LeagueCard = {
   id: 'card-1-2',
+  stageId: 'stage-league',
   teamA: 1,
   teamB: 2,
   status: 'done',
@@ -47,6 +48,7 @@ const doneCard: LeagueCard = {
 
 const waitingCard: LeagueCard = {
   id: 'card-1-2-waiting',
+  stageId: 'stage-league',
   teamA: 1,
   teamB: 2,
   status: 'waiting',
@@ -57,19 +59,23 @@ const drawCard: LeagueCard = { ...doneCard, gamesWonA: 1, gamesWonB: 1 };
 
 describe('CardDetailSheet', () => {
   test('card が null のときは何も出ない', () => {
-    render(<CardDetailSheet card={null} teams={teams} onClose={() => {}} />);
+    render(<CardDetailSheet stageName="予選リーグ" card={null} teams={teams} onClose={() => {}} />);
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   test('見出し「予選リーグ・対戦詳細」が出る', () => {
-    render(<CardDetailSheet card={doneCard} teams={teams} onClose={() => {}} />);
+    render(
+      <CardDetailSheet stageName="予選リーグ" card={doneCard} teams={teams} onClose={() => {}} />
+    );
 
     expect(screen.getByRole('heading', { name: '予選リーグ・対戦詳細' })).toBeInTheDocument();
   });
 
   test('終わった対戦は、状態「終了した対戦」・真ん中に「2-1」・「○ 愛知南の勝利」が出る', () => {
-    render(<CardDetailSheet card={doneCard} teams={teams} onClose={() => {}} />);
+    render(
+      <CardDetailSheet stageName="予選リーグ" card={doneCard} teams={teams} onClose={() => {}} />
+    );
 
     const result = screen.getByTestId('card-result');
     expect(within(result).getByText('終了した対戦')).toBeInTheDocument();
@@ -80,7 +86,9 @@ describe('CardDetailSheet', () => {
   });
 
   test('引き分けの対戦は「△ 引き分け」が出る', () => {
-    render(<CardDetailSheet card={drawCard} teams={teams} onClose={() => {}} />);
+    render(
+      <CardDetailSheet stageName="予選リーグ" card={drawCard} teams={teams} onClose={() => {}} />
+    );
 
     const result = screen.getByTestId('card-result');
     expect(within(result).getByTestId('card-result-score')).toHaveTextContent('1-1');
@@ -89,7 +97,9 @@ describe('CardDetailSheet', () => {
 
   // 「0-0」と出すと「0 対 0 で終わった」と読めてしまうため
   test('まだの対戦は、状態「まだの対戦」・真ん中は「vs」で、勝ち負けの一言は出ない', () => {
-    render(<CardDetailSheet card={waitingCard} teams={teams} onClose={() => {}} />);
+    render(
+      <CardDetailSheet stageName="予選リーグ" card={waitingCard} teams={teams} onClose={() => {}} />
+    );
 
     const result = screen.getByTestId('card-result');
     expect(within(result).getByText('まだの対戦')).toBeInTheDocument();
@@ -100,7 +110,9 @@ describe('CardDetailSheet', () => {
 
   test('試合中の対戦は、状態「試合中の対戦」と今の数字が出る。勝ちの一言は出ない', () => {
     const liveCard: LeagueCard = { ...doneCard, status: 'live', gamesWonA: 1, gamesWonB: 0 };
-    render(<CardDetailSheet card={liveCard} teams={teams} onClose={() => {}} />);
+    render(
+      <CardDetailSheet stageName="予選リーグ" card={liveCard} teams={teams} onClose={() => {}} />
+    );
 
     const result = screen.getByTestId('card-result');
     expect(within(result).getByText('試合中の対戦')).toBeInTheDocument();
@@ -110,18 +122,28 @@ describe('CardDetailSheet', () => {
 
   test('自分のチームの下にだけ「自分のチーム」が出る', () => {
     const { unmount } = render(
-      <CardDetailSheet card={doneCard} teams={teams} selfTeamNumber={2} onClose={() => {}} />
+      <CardDetailSheet
+        stageName="予選リーグ"
+        card={doneCard}
+        teams={teams}
+        selfTeamNumber={2}
+        onClose={() => {}}
+      />
     );
     const result = screen.getByTestId('card-result');
     expect(within(result).getAllByText('自分のチーム')).toHaveLength(1);
     unmount();
 
-    render(<CardDetailSheet card={doneCard} teams={teams} onClose={() => {}} />);
+    render(
+      <CardDetailSheet stageName="予選リーグ" card={doneCard} teams={teams} onClose={() => {}} />
+    );
     expect(screen.queryByText('自分のチーム')).not.toBeInTheDocument();
   });
 
   test('部ごとのカードに、部の札・状態・両ペアの名前・ゲーム数が並ぶ', () => {
-    render(<CardDetailSheet card={doneCard} teams={teams} onClose={() => {}} />);
+    render(
+      <CardDetailSheet stageName="予選リーグ" card={doneCard} teams={teams} onClose={() => {}} />
+    );
 
     const done = screen.getByTestId('card-match-m-1');
     expect(within(done).getByText('1部')).toBeInTheDocument();
@@ -138,7 +160,9 @@ describe('CardDetailSheet', () => {
   });
 
   test('まだの試合は状態が「未実施」で、ゲーム数は数字の代わりに「―」が出る', () => {
-    render(<CardDetailSheet card={doneCard} teams={teams} onClose={() => {}} />);
+    render(
+      <CardDetailSheet stageName="予選リーグ" card={doneCard} teams={teams} onClose={() => {}} />
+    );
 
     const waiting = screen.getByTestId('card-match-m-3');
     expect(within(waiting).getByText('未実施')).toBeInTheDocument();
@@ -146,17 +170,21 @@ describe('CardDetailSheet', () => {
     expect(within(waiting).queryByText(/^\d+$/)).not.toBeInTheDocument();
   });
 
-  test('黒いボタン「予選リーグ表に戻る」を押すと閉じる（onClose が呼ばれる）', () => {
+  test('黒いボタン「予選リーグの表に戻る」を押すと閉じる（onClose が呼ばれる）', () => {
     const onClose = vi.fn();
-    render(<CardDetailSheet card={doneCard} teams={teams} onClose={onClose} />);
+    render(
+      <CardDetailSheet stageName="予選リーグ" card={doneCard} teams={teams} onClose={onClose} />
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: '予選リーグ表に戻る' }));
+    fireEvent.click(screen.getByRole('button', { name: '予選リーグの表に戻る' }));
     expect(onClose).toHaveBeenCalled();
   });
 
   test('「閉じる」を押すと閉じる（onClose が呼ばれる）', () => {
     const onClose = vi.fn();
-    render(<CardDetailSheet card={doneCard} teams={teams} onClose={onClose} />);
+    render(
+      <CardDetailSheet stageName="予選リーグ" card={doneCard} teams={teams} onClose={onClose} />
+    );
 
     fireEvent.click(screen.getByRole('button', { name: /閉じる/ }));
     expect(onClose).toHaveBeenCalled();
@@ -164,7 +192,9 @@ describe('CardDetailSheet', () => {
 
   test('背景の暗い部分を押すと閉じる', () => {
     const onClose = vi.fn();
-    render(<CardDetailSheet card={doneCard} teams={teams} onClose={onClose} />);
+    render(
+      <CardDetailSheet stageName="予選リーグ" card={doneCard} teams={teams} onClose={onClose} />
+    );
 
     fireEvent.click(screen.getByRole('button', { name: '背景' }));
     expect(onClose).toHaveBeenCalled();
@@ -172,7 +202,9 @@ describe('CardDetailSheet', () => {
 
   test('Esc キーを押すと閉じる', () => {
     const onClose = vi.fn();
-    render(<CardDetailSheet card={doneCard} teams={teams} onClose={onClose} />);
+    render(
+      <CardDetailSheet stageName="予選リーグ" card={doneCard} teams={teams} onClose={onClose} />
+    );
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalled();
@@ -193,7 +225,9 @@ describe('CardDetailSheet と棄権', () => {
   };
 
   test('棄権した側の負けとして、相手のペアが太字になる（ゲーム数は点数のまま）', () => {
-    render(<CardDetailSheet card={retiredCard} teams={teams} onClose={() => {}} />);
+    render(
+      <CardDetailSheet stageName="予選リーグ" card={retiredCard} teams={teams} onClose={() => {}} />
+    );
 
     const row = screen.getByTestId('card-match-m-1');
     expect(within(row).getByText('山田・田中')).toHaveClass('font-black');
@@ -204,12 +238,14 @@ describe('CardDetailSheet と棄権', () => {
 
   test('「（佐藤・鈴木 棄権）」と添えられる。棄権の無い試合には出ない', () => {
     const { unmount } = render(
-      <CardDetailSheet card={retiredCard} teams={teams} onClose={() => {}} />
+      <CardDetailSheet stageName="予選リーグ" card={retiredCard} teams={teams} onClose={() => {}} />
     );
     expect(screen.getByText('（佐藤・鈴木 棄権）')).toBeInTheDocument();
     unmount();
 
-    render(<CardDetailSheet card={doneCard} teams={teams} onClose={() => {}} />);
+    render(
+      <CardDetailSheet stageName="予選リーグ" card={doneCard} teams={teams} onClose={() => {}} />
+    );
     expect(screen.queryByText(/棄権/)).not.toBeInTheDocument();
   });
 });

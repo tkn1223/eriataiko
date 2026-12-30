@@ -1231,7 +1231,7 @@ test('どのコートのカードも「コートN」が真ん中で、部の札�
     if ((await chip.count()) === 0) continue; // 試合が無いコートには部の札が無い
     const cardBox = (await card.boundingBox())!;
     const nameBox = (await card
-      .getByText(/^コート\d+$/)
+      .getByText(/^[A-Z]コート$/)
       .first()
       .boundingBox())!;
     const chipBox = (await chip.boundingBox())!;

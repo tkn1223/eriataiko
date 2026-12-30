@@ -22,9 +22,11 @@ const WITH_LEAGUE: BracketViewInput = {
   myTeamId: 'team-2',
   divisions: [],
   teams: TEAMS,
+  stages: [{ id: 'stage-league', name: '予選リーグ', format: 'league', sortOrder: 10 }],
   matchups: [
     {
       id: 'matchup-1',
+      stageId: 'stage-league',
       stageFormat: 'league',
       stageSortOrder: 10,
       roundName: '予選 1回戦',

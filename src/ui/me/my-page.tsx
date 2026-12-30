@@ -1,3 +1,4 @@
+import { courtName } from '@/domain/court-name';
 import { Fragment } from 'react';
 import { RetiredNote } from '@/ui/components/retired-note';
 import { ReenterButton } from '@/ui/enter/reenter-button';
@@ -9,7 +10,7 @@ import {
   teamBgClass,
   type ClassLabel,
 } from '@/domain/class-labels';
-import type { MyMatch, MyProfile, MyRecord } from '@/ui/me/types';
+import type { MyMatch, MyProfile, MyRecord, RefereeDuty } from '@/ui/me/types';
 
 type Props = {
   profile: MyProfile;
@@ -19,6 +20,8 @@ type Props = {
   remainingCount: number;
   /** 未実施（近い順）→ 終了。試合中は入っていない */
   matches: MyMatch[];
+  /** 審判の担当（終わっていない試合。早い順）。 */
+  refereeDuties: RefereeDuty[];
 };
 
 /** 試合速報（court-live-card.tsx）と揃えた、白いカードの作り（角丸・薄い影）。 */
@@ -93,7 +96,7 @@ function subtitleText(remainingCount: number, hasAnyMatch: boolean): string {
  * 上から 見出し →「次の試合」（金枠）→「そのあとの試合」→「終わった試合」→ 戻るボタン。
  * 仕様: docs/specs/2026-11-22-me-redesign.md
  */
-export function MyPage({ profile, record, remainingCount, matches }: Props) {
+export function MyPage({ profile, record, remainingCount, matches, refereeDuties }: Props) {
   const waiting = matches.filter((match) => match.status === 'waiting');
   const finished = matches.filter((match) => match.status === 'done');
   const [next, ...later] = waiting;
@@ -109,6 +112,7 @@ export function MyPage({ profile, record, remainingCount, matches }: Props) {
       <Heading profile={profile} />
 
       {next && <NextMatchCard match={next} />}
+      {refereeDuties.length > 0 && <RefereeDuties duties={refereeDuties} />}
       {allFinished && <AllFinishedFrame record={record} />}
       {matches.length === 0 && remainingCount === 0 && (
         <p className={`${CARD_CLASS} p-4 text-[15px] font-bold text-gray-500`}>
@@ -201,7 +205,7 @@ function NextMatchCard({ match }: { match: MyMatch }) {
 
       <div className="tabular flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
         <span className="text-[44px] leading-[1.1] font-black tracking-[-0.01em]">
-          {courtDecided ? `コート${match.courtNumber}` : 'コート未定'}
+          {match.courtNumber ? courtName(match.courtNumber) : 'コート未定'}
         </span>
         <span className="text-[22px] font-extrabold">
           {match.orderInCourt ? `${match.orderInCourt}試合目` : '順番未定'}
@@ -234,6 +238,34 @@ function NextMatchCard({ match }: { match: MyMatch }) {
           )}
         </dd>
       </dl>
+    </section>
+  );
+}
+
+const REFEREE_ROLE_TEXT: Record<RefereeDuty['role'], string> = {
+  umpire: '主審（得点を入力）',
+  line_judge: '線審',
+};
+
+/** 次の試合の札のすぐ下の「審判の担当」。担当が無い人には、この区画ごと出さない。 */
+function RefereeDuties({ duties }: { duties: RefereeDuty[] }) {
+  return (
+    <section data-testid="referee-duties" className={`${CARD_CLASS} px-3.5 pt-3 pb-1`}>
+      <h2 className="section-title text-ink-3 text-[18px]">審判の担当</h2>
+      <ul className="divide-line divide-y">
+        {duties.map((duty) => (
+          <li
+            key={duty.matchId}
+            className="tabular flex flex-wrap items-baseline gap-x-3 py-2.5 text-[16px] font-bold"
+          >
+            <span>{duty.orderInCourt ? `${duty.orderInCourt}試合目` : '順番未定'}</span>
+            <span className="font-black">
+              {duty.courtNumber ? courtName(duty.courtNumber) : 'コート未定'}
+            </span>
+            <span>{REFEREE_ROLE_TEXT[duty.role]}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -281,7 +313,7 @@ function LaterMatchCard({ match }: { match: MyMatch }) {
 
       <div className="tabular flex min-w-14 flex-col items-end gap-px">
         <span className="text-[17px] font-black whitespace-nowrap">
-          {match.courtNumber ? `コート${match.courtNumber}` : 'コート未定'}
+          {match.courtNumber ? courtName(match.courtNumber) : 'コート未定'}
         </span>
         <span className="text-ink-3 text-[14px] font-semibold whitespace-nowrap">
           {match.orderInCourt ? `${match.orderInCourt}試合目` : '順番未定'}

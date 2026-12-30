@@ -252,7 +252,7 @@ describe('CourtLiveCard', () => {
   test('進行中のコートに「試合中」と部が出る（回戦は出さない）', () => {
     renderLiveCard();
 
-    expect(screen.getByText('コート3')).toBeInTheDocument();
+    expect(screen.getByText('Cコート')).toBeInTheDocument();
     expect(screen.getByTestId('court-status')).toHaveTextContent('試合中');
     expect(screen.getByText('2部')).toBeInTheDocument();
     expect(screen.queryByText('予選 1回戦')).not.toBeInTheDocument();
@@ -1063,7 +1063,7 @@ describe('直し中と1つ前', () => {
         scorer: scorerControl({ kind: 'vacant' }),
       });
 
-      expect(screen.getByText('コート3')).toBeInTheDocument();
+      expect(screen.getByText('Cコート')).toBeInTheDocument();
       expect(screen.queryByText('予定なし')).not.toBeInTheDocument();
       expect(screen.getByTestId('previous-match-3')).toBeInTheDocument();
     });

@@ -1,5 +1,6 @@
 'use client';
 
+import { courtName } from '@/domain/court-name';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -132,7 +133,7 @@ export function CorrectMatchForm({ match }: { match: BoardMatch }) {
   const nameA = pairNameOf(match.teamA);
   const nameB = pairNameOf(match.teamB);
   const courtText = [
-    match.courtNumber === null ? 'コート未定' : `コート${match.courtNumber}`,
+    match.courtNumber === null ? 'コート未定' : courtName(match.courtNumber),
     match.orderInCourt === null ? null : `${match.orderInCourt}試合目`,
   ]
     .filter(Boolean)
@@ -349,9 +350,7 @@ export function CorrectMatchForm({ match }: { match: BoardMatch }) {
               </>
             )}
           </p>
-          <p className="text-[12px] text-[#777]">
-            保存すると予選リーグ表・順位もいっしょに変わります
-          </p>
+          <p className="text-[12px] text-[#777]">保存すると対戦表・順位もいっしょに変わります</p>
         </div>
         {(warning ?? sendError) && (
           <p role="alert" className="text-live text-[13px] font-bold break-words">

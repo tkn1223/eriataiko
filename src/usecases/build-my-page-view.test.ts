@@ -28,6 +28,7 @@ function baseInput(overrides: Partial<MyPageViewInput> = {}): MyPageViewInput {
     },
     divisions: DIVISIONS,
     matches: [],
+    refereeDuties: [],
     ...overrides,
   };
 }
@@ -554,5 +555,35 @@ describe('buildMyPageView の残り試合数', () => {
       baseInput({ matches: [doubles({ matchId: 'd', status: 'done' })] })
     );
     expect(view.remainingCount).toBe(0);
+  });
+});
+
+describe('審判の担当（仕様 2026-12-30-fifth-rules.md）', () => {
+  const duty = (
+    matchId: string,
+    orderInCourt: number | null,
+    courtNumber: number | null,
+    status = 'waiting'
+  ) => ({ matchId, role: 'umpire' as const, status, courtNumber, orderInCourt });
+
+  test('終わっていない試合だけを、早い順（◯試合目 → コート）に並べる', () => {
+    const view = buildMyPageView(
+      baseInput({
+        refereeDuties: [
+          duty('later', 7, 1),
+          duty('finished', 1, 1, 'done'),
+          duty('b-court', 3, 2),
+          duty('no-order', null, 1),
+          duty('a-court', 3, 1, 'live'),
+        ],
+      })
+    );
+
+    expect(view.refereeDuties.map((d) => d.matchId)).toEqual([
+      'a-court',
+      'b-court',
+      'later',
+      'no-order',
+    ]);
   });
 });

@@ -6,14 +6,22 @@ import { CardDetailSheet } from '@/ui/bracket/card-detail-sheet';
 import { KoBracket } from '@/ui/bracket/ko-bracket';
 import { LeagueMatrix } from '@/ui/bracket/league-matrix';
 import { ParticipantsLink } from '@/ui/bracket/participants-link';
-import type { KoBracketView, LeagueCard, StandingRow, Team } from '@/ui/bracket/types';
+import type {
+  BracketStage,
+  KoBracketView,
+  LeagueCard,
+  StandingRow,
+  Team,
+} from '@/ui/bracket/types';
 import { StandingsTable } from '@/ui/bracket/standings-table';
-
-type Tab = 'league' | 'tournament';
 
 type Props = {
   teams: Team[];
   leagueCards: LeagueCard[];
+  /** 段（並び順）。総当たりの段ごとにタブを出す。 */
+  stages: BracketStage[];
+  /** 最初に開くタブの段。 */
+  currentStageId: string | null;
   standings: StandingRow[];
   koBracket: KoBracketView;
   /** 読む上限を超えて、星取表や順位が出しきれていないかもしれない。 */
@@ -33,13 +41,19 @@ type Props = {
 export function BracketPage({
   teams,
   leagueCards,
+  stages,
+  currentStageId,
   standings,
   koBracket,
   truncated,
   participantCount,
   showParticipantsLink = true,
 }: Props) {
-  const [tab, setTab] = useState<Tab>('league');
+  // トーナメントの段は、いくつあっても勝ち上がり表は 1 つなのでタブも 1 つ
+  const knockoutStage = stages.find((stage) => stage.format === 'knockout');
+  const tabs = stages.filter((stage) => stage.format === 'league' || stage === knockoutStage);
+  const [selectedStageId, setSelectedStageId] = useState(currentStageId);
+  const stage = tabs.find((candidate) => candidate.id === selectedStageId) ?? tabs[0];
   const [selectedCard, setSelectedCard] = useState<LeagueCard | null>(null);
 
   // 「自分のチーム」は順位表の自分の行（isSelf）から求める。観戦者・チームなしはどの行も false で、無い。
@@ -51,8 +65,9 @@ export function BracketPage({
       {showParticipantsLink && <ParticipantsLink count={participantCount} />}
 
       <BracketSubtitle
-        finishedCount={leagueCards.filter((card) => card.status === 'done').length}
-        totalCount={leagueCards.length}
+        stageName={stage?.name ?? ''}
+        finishedCount={stage?.finishedCount ?? 0}
+        totalCount={stage?.totalCount ?? 0}
       />
 
       {truncated && (
@@ -64,31 +79,39 @@ export function BracketPage({
         </p>
       )}
 
-      <div className="bg-fill-tabs mb-3.5 grid grid-cols-2 gap-1 rounded-[14px] p-1">
-        <TabButton label="予選リーグ" active={tab === 'league'} onClick={() => setTab('league')} />
-        <TabButton
-          label="決勝トーナメント"
-          active={tab === 'tournament'}
-          onClick={() => setTab('tournament')}
-        />
-      </div>
+      {tabs.length > 1 && (
+        <div className="bg-fill-tabs mb-3.5 grid auto-cols-fr grid-flow-col gap-1 rounded-[14px] p-1">
+          {tabs.map((tab) => (
+            <TabButton
+              key={tab.id}
+              label={tab.name}
+              active={tab.id === stage?.id}
+              onClick={() => setSelectedStageId(tab.id)}
+            />
+          ))}
+        </div>
+      )}
 
-      {tab === 'league' ? (
+      {stage?.format === 'knockout' ? (
+        <KoBracketOrNotice view={koBracket} selfTeamNumber={selfTeamNumber} />
+      ) : (
         <>
-          <LeagueMatrix
-            teams={teams}
-            cards={leagueCards}
-            onSelectCard={setSelectedCard}
-            selfTeamNumber={selfTeamNumber}
-            selfTeamName={selfTeamName}
-          />
+          {stage && (
+            <LeagueMatrix
+              stageName={stage.name}
+              teams={teams}
+              cards={leagueCards.filter((card) => card.stageId === stage.id)}
+              onSelectCard={setSelectedCard}
+              selfTeamNumber={selfTeamNumber}
+              selfTeamName={selfTeamName}
+            />
+          )}
           <StandingsTable teams={teams} rows={standings} />
         </>
-      ) : (
-        <KoBracketOrNotice view={koBracket} selfTeamNumber={selfTeamNumber} />
       )}
 
       <CardDetailSheet
+        stageName={stage?.name ?? ''}
         card={selectedCard}
         teams={teams}
         selfTeamNumber={selfTeamNumber}
@@ -138,7 +161,7 @@ function TabButton({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`min-h-11 rounded-[11px] border text-[13px] font-bold ${
+      className={`min-h-11 min-w-0 rounded-[11px] border px-1 text-[13px] font-bold break-words ${
         active ? 'tab-on border-gold-line' : 'text-ink-3 border-transparent'
       }`}
     >

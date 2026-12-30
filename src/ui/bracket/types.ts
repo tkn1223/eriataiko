@@ -42,9 +42,20 @@ export type CardMatch = {
   retiredSide?: 'A' | 'B';
 };
 
-/** 予選リーグの「対戦（カード）」1 つ。チーム同士の総当たり戦。 */
+/** 段 1 つ。タブの名前と、帯の小見出しの数に使う。 */
+export type BracketStage = {
+  id: string;
+  /** `stages.name`。画面の文字はこれをそのまま使う（大会ごとに違う）。 */
+  name: string;
+  format: 'league' | 'knockout';
+  finishedCount: number;
+  totalCount: number;
+};
+
+/** 総当たりの「対戦（カード）」1 つ。チーム同士の総当たり戦。 */
 export type LeagueCard = {
   id: string;
+  stageId: string;
   teamA: number;
   teamB: number;
   status: CardStatus;
@@ -95,8 +106,10 @@ export type Champion = {
 };
 
 export type KoBracketData = {
-  /** 予選リーグがまだ終わっていなければ組み合わせ未確定の注記を出す。 */
+  /** 総当たりがまだ終わっていなければ組み合わせ未確定の注記を出す。 */
   leagueFinished: boolean;
+  /** 注記に出す、総当たりの段の名前（複数あればいちばん後ろ）。 */
+  leagueName: string;
   semifinals: [KoMatch, KoMatch];
   final: KoMatch;
   thirdPlace: KoMatch;

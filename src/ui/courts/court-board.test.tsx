@@ -174,7 +174,7 @@ describe('得点板のカード', () => {
   test('「コートN」と部の札が 1 行目に出て、「LIVE」の点滅は出ない', () => {
     renderCard({ court: { courtNumber: 4, live } });
 
-    expect(screen.getByText('コート4')).toBeInTheDocument();
+    expect(screen.getByText('Dコート')).toBeInTheDocument();
     expect(screen.getByText('2部')).toBeInTheDocument();
     expect(screen.queryByText('LIVE')).not.toBeInTheDocument();
   });

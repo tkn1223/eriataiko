@@ -11,7 +11,12 @@ const teams: Team[] = [
 ];
 
 function card(overrides: Partial<LeagueCard> & Pick<LeagueCard, 'id' | 'teamA' | 'teamB'>) {
-  return { status: 'waiting', matches: [], ...overrides } satisfies LeagueCard;
+  return {
+    stageId: 'stage-league',
+    status: 'waiting',
+    matches: [],
+    ...overrides,
+  } satisfies LeagueCard;
 }
 
 const cards: LeagueCard[] = [
@@ -31,6 +36,7 @@ function renderMatrix(
 ) {
   return render(
     <LeagueMatrix
+      stageName="予選リーグ"
       teams={teams}
       cards={overrides.cards ?? cards}
       selfTeamNumber={overrides.selfTeamNumber}
@@ -106,7 +112,7 @@ describe('LeagueMatrix', () => {
   test('星取表のカードに「対戦中」「対戦終了」の数の文字は出ない', () => {
     renderMatrix();
 
-    expect(screen.getByRole('heading', { name: '予選リーグ表' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '予選リーグの表' })).toBeInTheDocument();
     expect(screen.queryByText(/対戦中|対戦終了/)).not.toBeInTheDocument();
   });
 

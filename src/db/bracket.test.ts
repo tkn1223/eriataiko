@@ -218,6 +218,22 @@ describe('findBracketData', () => {
     expect(data.truncated).toBe(false);
   });
 
+  test('段が並び順に名前つきで読め、対戦から自分の段をたどれる', async () => {
+    const data = await findBracketData(competitionId, myPlayerId);
+
+    expect(data.stages.map((stage) => [stage.format, stage.sortOrder])).toEqual([
+      ['league', 10],
+      ['knockout', 20],
+    ]);
+    expect(data.stages.every((stage) => stage.name !== '')).toBe(true);
+    const stageOf = (matchupId: string) =>
+      data.stages.find(
+        (stage) => stage.id === data.matchups.find((m) => m.id === matchupId)!.stageId
+      );
+    expect(stageOf(leagueMatchupId)?.format).toBe('league');
+    expect(stageOf(knockoutMatchupId)?.format).toBe('knockout');
+  });
+
   test('部が名前・並び順つきで読める', async () => {
     const data = await findBracketData(competitionId, myPlayerId);
 

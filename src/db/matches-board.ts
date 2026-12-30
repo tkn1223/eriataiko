@@ -33,6 +33,8 @@ import type { MatchesViewInput } from '@/usecases/build-matches-view';
  * 試合 1 つぶんは名前・点数つきで重いので、むやみに大きくしない。
  */
 export const MAX_BOARD_MATCHES = 300;
+/** 審判は 1 試合に 2 行まで。 */
+const MAX_REFEREE_ROWS = MAX_BOARD_MATCHES * 2;
 
 /**
  * `/matches` が要るものをまとめて読む。
@@ -46,12 +48,13 @@ export async function findMatchesBoardData(
 ): Promise<MatchesViewInput> {
   const supabase = createSupabaseServerClient();
 
-  const [divisions, matches, stages, participants, myParticipantId] = await Promise.all([
+  const [divisions, matches, stages, participants, myParticipantId, referees] = await Promise.all([
     findDivisions(supabase, competitionId),
     findAllMatches(supabase, competitionId),
     findStagesWithCounts(supabase, competitionId),
     findParticipants(supabase, competitionId),
     playerId ? findMyParticipantId(supabase, competitionId, playerId) : Promise.resolve(null),
+    findReferees(supabase, competitionId),
   ]);
 
   return {
@@ -60,7 +63,9 @@ export async function findMatchesBoardData(
     matches: matches.rows,
     stages: stages.rows,
     participants,
-    truncated: divisions.overflowed || matches.overflowed || stages.overflowed,
+    referees: referees.rows,
+    truncated:
+      divisions.overflowed || matches.overflowed || stages.overflowed || referees.overflowed,
   };
 }
 
@@ -79,4 +84,30 @@ async function findAllMatches(supabase: SupabaseReadClient, competitionId: strin
 
   const { rows, overflowed } = withinLimit(data ?? [], MAX_BOARD_MATCHES);
   return { rows: rows.map(toViewMatchRow), overflowed };
+}
+
+/**
+ * いまの大会の試合の審判。
+ *
+ * 試合の読み方（`selectMatchRows`）に足さないのは、審判を出さない試合速報まで重くしないため。
+ */
+async function findReferees(supabase: SupabaseReadClient, competitionId: string) {
+  const { data, error } = await supabase
+    .from('match_referees')
+    .select('match_id, participant_id, role, matches!inner(divisions!inner(competition_id))')
+    .eq('matches.divisions.competition_id', competitionId)
+    .order('match_id', { ascending: true })
+    .order('role', { ascending: true })
+    .limit(MAX_REFEREE_ROWS + 1);
+  if (error) throw error;
+
+  const { rows, overflowed } = withinLimit(data ?? [], MAX_REFEREE_ROWS);
+  return {
+    rows: rows.map((row) => ({
+      matchId: row.match_id,
+      participantId: row.participant_id,
+      role: row.role,
+    })),
+    overflowed,
+  };
 }

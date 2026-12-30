@@ -14,6 +14,7 @@ const EMPTY_DATA: MatchesViewInput = {
   myParticipantId: null,
   divisions: [],
   matches: [],
+  referees: [],
   stages: [],
   participants: [],
   truncated: false,

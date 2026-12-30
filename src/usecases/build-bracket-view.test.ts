@@ -54,6 +54,7 @@ function leagueMatchup(
 ): BracketViewMatchupRow {
   return {
     id,
+    stageId: 'stage-league',
     stageFormat: 'league',
     stageSortOrder: 10,
     roundName: '予選 1回戦',
@@ -66,6 +67,20 @@ function leagueMatchup(
   };
 }
 
+/** 対戦が属する段の一覧（段の名前は id で決める）。 */
+function stagesOf(matchups: BracketViewMatchupRow[]) {
+  const names: Record<string, string> = {
+    'stage-league': '予選リーグ',
+    'stage-ko': '決勝トーナメント',
+  };
+  return [...new Map(matchups.map((m) => [m.stageId, m])).values()].map((m) => ({
+    id: m.stageId,
+    name: names[m.stageId] ?? m.stageId,
+    format: m.stageFormat,
+    sortOrder: m.stageSortOrder,
+  }));
+}
+
 function input(
   matchups: BracketViewMatchupRow[],
   overrides: Partial<BracketViewInput> = {}
@@ -74,6 +89,7 @@ function input(
     myTeamId: null,
     divisions: DIVISIONS,
     teams: TEAMS,
+    stages: stagesOf(matchups),
     matchups,
     truncated: false,
     ...overrides,
@@ -315,6 +331,7 @@ describe('順位表', () => {
     // 予選で負けた team-2 が決勝で勝つ（数えてしまうと順位が入れ替わる）
     const knockout: BracketViewMatchupRow = {
       id: 'k1',
+      stageId: 'stage-ko',
       stageFormat: 'knockout',
       stageSortOrder: 20,
       roundName: '決勝',
@@ -392,6 +409,7 @@ describe('決勝トーナメント（勝ち上がり表）', () => {
   ): BracketViewMatchupRow {
     return {
       id,
+      stageId: 'stage-ko',
       stageFormat: 'knockout',
       stageSortOrder: 20,
       roundName: `呼び方${id}`,
@@ -689,5 +707,81 @@ describe('棄権で終わった試合（点数に関係なく相手の勝ち）'
     expect([rowOf(2).wins, rowOf(2).losses]).toEqual([1, 0]);
     // ゲーム数と得失点は点数のまま（team-1 は 1 ゲーム取り、+11）
     expect([rowOf(1).gamesWon, rowOf(1).pointDiff]).toEqual([1, 11]);
+  });
+});
+
+describe('段ごとの対戦表（仕様 2026-12-30-fifth-rules.md）', () => {
+  const WARMUP = { id: 'warmup', name: '前哨戦', format: 'league', sortOrder: 10 };
+  const TEAM_BATTLE = { id: 'battle', name: '団体戦', format: 'league', sortOrder: 20 };
+
+  function inStage(
+    stage: typeof WARMUP,
+    id: string,
+    matches: BracketViewMatchRow[]
+  ): BracketViewMatchupRow {
+    return {
+      ...leagueMatchup(id, 'team-1', 'team-2', matches),
+      stageId: stage.id,
+      stageSortOrder: stage.sortOrder,
+    };
+  }
+
+  test('総当たりの段が 2 つあると、段が 2 つ返り、同じ 2 チームの対戦はそれぞれの段に分かれる', () => {
+    const view = buildBracketView(
+      input(
+        [
+          inStage(WARMUP, 'w1', [match('a', 'done', [15, 3])]),
+          inStage(TEAM_BATTLE, 't1', [match('b', 'waiting', null)]),
+        ],
+        { stages: [TEAM_BATTLE, WARMUP] }
+      )
+    );
+
+    expect(view.stages).toEqual([
+      { id: 'warmup', name: '前哨戦', format: 'league', finishedCount: 1, totalCount: 1 },
+      { id: 'battle', name: '団体戦', format: 'league', finishedCount: 0, totalCount: 1 },
+    ]);
+    expect(view.leagueCards.map((card) => [card.stageId, card.id])).toEqual([
+      ['warmup', 'w1'],
+      ['battle', 't1'],
+    ]);
+  });
+
+  test('いまの段は、始まっている試合がある段のうち、いちばん後ろ', () => {
+    const current = (first: 'done' | 'waiting', second: 'live' | 'waiting') =>
+      buildBracketView(
+        input(
+          [
+            inStage(WARMUP, 'w1', [match('a', first, null)]),
+            inStage(TEAM_BATTLE, 't1', [match('b', second, null)]),
+          ],
+          { stages: [WARMUP, TEAM_BATTLE] }
+        )
+      ).currentStageId;
+
+    expect(current('done', 'live')).toBe('battle');
+    expect(current('done', 'waiting')).toBe('warmup');
+    // どこも始まっていなければ最初の段
+    expect(current('waiting', 'waiting')).toBe('warmup');
+  });
+
+  test('対戦が 0 件の段もタブに出る（0/0）。段の名前が同じでも、対戦は id で分かれる', () => {
+    const sameName = { ...TEAM_BATTLE, name: WARMUP.name };
+    const view = buildBracketView(
+      input([inStage(WARMUP, 'w1', [match('a', 'live', null)])], { stages: [WARMUP, sameName] })
+    );
+
+    expect(view.stages.map((stage) => [stage.id, stage.name, stage.totalCount])).toEqual([
+      ['warmup', '前哨戦', 1],
+      ['battle', '前哨戦', 0],
+    ]);
+    expect(view.currentStageId).toBe('warmup');
+  });
+
+  test('段が 0 件なら、いまの段は無し', () => {
+    const view = buildBracketView(input([], { stages: [] }));
+
+    expect(view.stages).toEqual([]);
+    expect(view.currentStageId).toBeNull();
   });
 });

@@ -18,6 +18,18 @@ const KNOCKOUT_MATCHUP_COUNT = 4;
 /** 色が 4 色までしか用意されていないので、チーム番号は 1〜4（teams_team_number_range と同じ） */
 const MAX_TEAM_NUMBER = 4;
 
+/** 会場の札の呼び名。A が 1 番（画面に出すときの対応は src/domain/court-name.ts） */
+const COURT_LETTERS = 'ABCDEFGHIJ';
+
+/**
+ * 「コート」の欄。A〜J でも数字でも書ける。データに入れるのは数字。
+ * @param {string} value
+ */
+function toCourtNumber(value) {
+  const index = value.length === 1 ? COURT_LETTERS.indexOf(value) : -1;
+  return index >= 0 ? index + 1 : toPositiveInt(value);
+}
+
 const FORMAT_BY_LABEL = /** @type {const} */ ({ リーグ: 'league', トーナメント: 'knockout' });
 
 /**
@@ -149,6 +161,8 @@ function isRealDate(value) {
  *   maxGameCount: number,
  *   sideA: number[],
  *   sideB: number[],
+ *   umpire: number | null,
+ *   lineJudge: number | null,
  * }} PlanMatch
  */
 
@@ -626,12 +640,14 @@ export function buildCompetitionPlan({ competitionCsv, playersCsv, matchesCsv })
       matchup.matchOrders.set(orderInMatchup, row.line);
     }
 
-    const court = toPositiveInt(rawCourt);
+    const court = toCourtNumber(rawCourt);
     if (court === null || (courtCount !== null && court > courtCount)) {
+      const lastLetter = courtCount !== null ? COURT_LETTERS[courtCount - 1] : undefined;
+      const letters = `A〜${lastLetter ?? 'J'}`;
       here(
         courtCount !== null
-          ? `コートは 1〜${courtCount} の整数にしてください（「${rawCourt}」）`
-          : `コートは 1 以上の整数にしてください（「${rawCourt}」）`
+          ? `コートは ${letters} か 1〜${courtCount} の整数にしてください（「${rawCourt}」）`
+          : `コートは ${letters} か 1 以上の整数にしてください（「${rawCourt}」）`
       );
     }
     const orderInCourt = toPositiveInt(rawOrderInCourt);
@@ -641,7 +657,7 @@ export function buildCompetitionPlan({ competitionCsv, playersCsv, matchesCsv })
       const slotKey = `${court}:${orderInCourt}`;
       if (courtSlotLine.has(slotKey)) {
         here(
-          `コート ${court} の ${orderInCourt} 番目が ${courtSlotLine.get(slotKey)}行目と重なっています`
+          `コート ${rawCourt} の ${orderInCourt} 番目が ${courtSlotLine.get(slotKey)}行目と重なっています`
         );
       } else {
         courtSlotLine.set(slotKey, row.line);
@@ -691,6 +707,24 @@ export function buildCompetitionPlan({ competitionCsv, playersCsv, matchesCsv })
       seen.add(number);
     }
 
+    // ---- 審判（列は無くてもよい。無い／空なら審判なし） ----
+    /** @param {string} label 列の名前 */
+    const readReferee = (label) => {
+      const cell = row.get(label);
+      if (cell === '') return null;
+      const number = toPositiveInt(cell);
+      if (number === null || !playerByNumber.has(number)) {
+        here(`${label}の選手番号 ${cell} が ${FILE_PLAYERS} にありません`);
+        return null;
+      }
+      if (seen.has(number)) here(`${label}の選手 ${number} は、この試合に出る人です`);
+      return number;
+    };
+    const umpire = readReferee('主審');
+    const lineJudge = readReferee('線審');
+    if (umpire !== null && umpire === lineJudge)
+      here(`主審と線審が同じ人（選手番号 ${umpire}）です。別の人にしてください`);
+
     // ---- ゲーム数 ----
     const gameCountKey = `${stageName}/${divisionName}`;
     const maxGameCount = gameCountByKey.get(gameCountKey);
@@ -712,6 +746,8 @@ export function buildCompetitionPlan({ competitionCsv, playersCsv, matchesCsv })
       maxGameCount: maxGameCount ?? 0,
       sideA: a,
       sideB: b,
+      umpire,
+      lineJudge,
     });
   }
 

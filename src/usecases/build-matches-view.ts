@@ -7,6 +7,7 @@ import {
   type CourtsViewParticipantRow,
   type CourtsViewStageRow,
 } from '@/usecases/build-courts-view';
+import type { MatchReferees } from '@/ui/courts/types';
 import type { BoardMatch } from '@/ui/matches/types';
 
 /**
@@ -20,6 +21,13 @@ import type { BoardMatch } from '@/ui/matches/types';
  * 一覧から組み立てる。試合 1 つの組み立ては結果LIVE と同じ `toCourtMatch`。
  */
 
+export type MatchesViewRefereeRow = {
+  matchId: string;
+  participantId: string;
+  /** `match_referees.role`。'umpire' | 'line_judge'。 */
+  role: string;
+};
+
 export type MatchesViewInput = {
   /** 選手として入った人の participants.id。観戦者・未入場は null（isMine は常に false）。 */
   myParticipantId: string | null;
@@ -30,6 +38,8 @@ export type MatchesViewInput = {
   stages: CourtsViewStageRow[];
   /** その大会の参加者（入力担当の名前を引く元）。 */
   participants: CourtsViewParticipantRow[];
+  /** 試合の審判。名前は `participants` から引く。 */
+  referees: MatchesViewRefereeRow[];
   /** 読む上限を超えた（読み切れていない）。黙って欠けさせず、画面で知らせる。 */
   truncated: boolean;
 };
@@ -53,13 +63,33 @@ function scorerDisplayName(person: CourtsViewParticipantRow): string {
   return person.teamName ? `${person.playerName}（${person.teamName}）` : person.playerName;
 }
 
+/** 試合の id → 審判の名前。 */
+function refereesByMatchId(input: MatchesViewInput): Map<string, MatchReferees> {
+  const nameById = new Map(input.participants.map((p) => [p.participantId, p.playerName]));
+  const byMatchId = new Map<string, MatchReferees>();
+  for (const row of input.referees) {
+    const name = nameById.get(row.participantId);
+    if (name === undefined) continue;
+    const referees = byMatchId.get(row.matchId) ?? { umpire: null, lineJudge: null };
+    if (row.role === 'umpire') referees.umpire = name;
+    else referees.lineJudge = name;
+    byMatchId.set(row.matchId, referees);
+  }
+  return byMatchId;
+}
+
 export function buildMatchesView(input: MatchesViewInput): MatchesView {
   const classLabelById = classLabelsByDivisionId(input.divisions);
 
   const progress = currentStageProgress(input.stages, input.matches);
 
+  const referees = refereesByMatchId(input);
+
   return {
-    board: input.matches.map((match) => toCourtMatch(match, input.myParticipantId, classLabelById)),
+    board: input.matches.map((match) => ({
+      ...toCourtMatch(match, input.myParticipantId, classLabelById),
+      referees: referees.get(match.matchId),
+    })),
     stageLabel: progress.label,
     completedMatches: progress.completedMatches,
     totalMatches: progress.totalMatches,

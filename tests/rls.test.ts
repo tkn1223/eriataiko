@@ -61,8 +61,16 @@ describe('大会データの表は anon から読めるが書けない', () => {
   let spareCompetitionId = '';
 
   beforeAll(async () => {
+    // 同時に走るテスト（取り込みなど）の一時的な行を拾うと、途中で片付けられて落ちる。
+    // いちばん古い行 = 最初から入っているサンプルを選ぶ（id は、日時が同じときに毎回同じ行にするため）
     const one = async (table: string, columns = 'id') => {
-      const { data, error } = await admin.from(table).select(columns).limit(1).single();
+      const { data, error } = await admin
+        .from(table)
+        .select(columns)
+        .order('created_at')
+        .order('id')
+        .limit(1)
+        .single();
       expect(error, `${table} にサンプルデータが必要: ${error?.message}`).toBeNull();
       return data as unknown as Record<string, string>;
     };
@@ -101,7 +109,7 @@ describe('大会データの表は anon から読めるが書けない', () => {
 
     // 出場者がまだ 1 人もいない試合を探す（決勝の枠はこれに当たる）。
     // 埋まっている試合を狙うと、RLS ではなく重複で落ちて意味が無くなる。
-    const { data: allMatches } = await admin.from('matches').select('id');
+    const { data: allMatches } = await admin.from('matches').select('id').order('created_at');
     const { data: taken } = await admin.from('match_players').select('match_id');
     const takenIds = new Set((taken ?? []).map((r) => r.match_id));
     const emptyMatch = (allMatches ?? []).find((m) => !takenIds.has(m.id))!;
@@ -116,6 +124,7 @@ describe('大会データの表は anon から読めるが書けない', () => {
       .from('participants')
       .select('id')
       .not('id', 'in', `(${(usedParticipants ?? []).map((r) => r.participant_id).join(',')})`)
+      .order('created_at')
       .limit(1)
       .single();
 
@@ -321,8 +330,18 @@ describe('試合の入力担当の列は anon から読めるが書けない', (
   const scoredAt = '2027-01-22T10:00:00.000Z';
 
   beforeAll(async () => {
-    const { data: match } = await admin.from('matches').select('id').limit(1).single();
-    const { data: participant } = await admin.from('participants').select('id').limit(1).single();
+    const { data: match } = await admin
+      .from('matches')
+      .select('id')
+      .order('created_at')
+      .limit(1)
+      .single();
+    const { data: participant } = await admin
+      .from('participants')
+      .select('id')
+      .order('created_at')
+      .limit(1)
+      .single();
     matchId = match!.id;
     participantId = participant!.id;
     await admin
@@ -386,7 +405,12 @@ describe('お知らせの宛先（push_subscriptions）は anon から読めず�
   let participantId = '';
 
   beforeAll(async () => {
-    const { data: participant } = await admin.from('participants').select('id').limit(1).single();
+    const { data: participant } = await admin
+      .from('participants')
+      .select('id')
+      .order('created_at')
+      .limit(1)
+      .single();
     participantId = participant!.id;
     const { error } = await admin.from('push_subscriptions').insert({
       endpoint,

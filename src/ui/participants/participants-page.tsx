@@ -175,9 +175,15 @@ type RowsProps = {
 
 function GroupCard({ group, ...rows }: RowsProps & { group: ShownGroup }) {
   return (
-    <section className="court-card rounded-[18px] p-[14px]">
+    <section data-testid="participant-group">
       {group.teamName !== null && (
-        <div className="border-btn-line mb-0.5 flex items-center gap-2.5 border-b pb-2.5">
+        // 軍（チーム）の見出しはカードの外に置き、下へ送っても上の帯のすぐ下に残す（iPhone の設定画面と同じ形）。
+        // カードの中に置くと、残っている間に角の丸みの外から下を流れるカードが見えてしまう。
+        // 帯の幅は画面いっぱい（main の左右の余白ぶん外へ広げる）。60px は上の帯の高さ（副題あり。src/ui/app-shell.tsx）
+        <div
+          data-testid="participant-group-heading"
+          className="bg-page sticky top-[calc(60px+env(safe-area-inset-top))] z-[1] -mx-3 flex items-center gap-2.5 px-[17px] pt-2.5 pb-2"
+        >
           <span
             aria-hidden="true"
             className={`h-5 w-1.5 shrink-0 rounded-full ${teamBgClass(group.teamNumber)}`}
@@ -193,7 +199,7 @@ function GroupCard({ group, ...rows }: RowsProps & { group: ShownGroup }) {
           </span>
         </div>
       )}
-      <div className="divide-btn-line divide-y">
+      <div className="court-card divide-btn-line divide-y rounded-[18px] px-[14px] py-1">
         {group.sections.map((section) => (
           <SectionRows key={section.divisionId ?? 'no-division'} section={section} {...rows} />
         ))}
@@ -213,7 +219,7 @@ function SectionRows({
     <div className="flex gap-2">
       {/* 幅は「初級」「１軍」のような全角 2 文字が 1 行に入る広さ。もっと長い部の名前は、名前の列を押し出さずに列の中で折り返す */}
       {showDivisions && (
-        <div className="flex w-12 shrink-0 flex-col items-start pt-[10px] [overflow-wrap:anywhere]">
+        <div className="flex w-12 shrink-0 flex-col items-start pt-[11px] [overflow-wrap:anywhere]">
           {section.classLabel ? (
             <ClassChip classLabel={section.classLabel} large />
           ) : (

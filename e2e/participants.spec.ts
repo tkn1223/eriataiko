@@ -173,3 +173,39 @@ for (const width of [375, 390]) {
     await expectNoHorizontalOverflow(page);
   });
 }
+
+test('名前は 20px・極太で出る（遠目でも読める大きさ）', async ({ page }) => {
+  await page.goto('/participants');
+  // 自己紹介が無い人（行そのものが名前）と、ある人（押せるボタンが名前）の両方
+  const plain = page.getByTestId('participant').filter({ hasText: LONG_PEOPLE[1].name });
+  const withIntroduction = page.getByRole('button', { name: LONG_PEOPLE[0].name });
+  for (const name of [plain, withIntroduction]) {
+    await expect(name).toHaveCSS('font-size', '20px');
+    await expect(name).toHaveCSS('font-weight', '900');
+  }
+});
+
+test('下にスクロールしても、軍（チーム）の見出しは上の帯のすぐ下に残る', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/participants');
+
+  // いちばん人の多い軍の枠を使う（見出しが動ける余地がいちばん大きい）
+  const groups = page.getByTestId('participant-group');
+  const heights = await groups.evaluateAll((items) =>
+    items.map((item) => item.getBoundingClientRect().height)
+  );
+  const tallest = groups.nth(heights.indexOf(Math.max(...heights)));
+  const heading = tallest.getByTestId('participant-group-heading');
+
+  const headerBottom = await page
+    .locator('header.app-bar')
+    .evaluate((header) => header.getBoundingClientRect().bottom);
+  // 枠の頭を帯の下へ 100px もぐらせる。見出しが残らなければ、一緒に帯の裏へ隠れる
+  await tallest.evaluate((group, bottom) => {
+    const scroller = document.querySelector('.k-page')!;
+    scroller.scrollTop += group.getBoundingClientRect().top - bottom + 100;
+  }, headerBottom);
+
+  const headingBox = (await heading.boundingBox())!;
+  expect(Math.abs(headingBox.y - headerBottom)).toBeLessThan(1);
+});

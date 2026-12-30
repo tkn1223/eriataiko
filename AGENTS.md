@@ -79,6 +79,12 @@ await logWrite(player, 'なにをしたか', body);   // 4. 記録を残す
 // 5. catch で toErrorResponse(error)
 ```
 
+**管理者の書き込み**（公開の設定など）は、`requirePlayer()` の代わりに `requireAdmin()` から
+始める。そのあとの順番は同じ。記録には「管理者」の名前で残る。
+
+**画面を足すときは、ページの先頭（データを読む前）で `checkPageAccess()`
+（`src/server/page-access.ts`）を呼ぶ。** 呼び忘れると、公開前の中身が誰にでも見える。
+
 ### 2. `getSupabaseAdminClient()` は Route Handler の中だけ
 
 この鍵はすべての制限を無視する。Server Component から呼ぶと、公開ページに

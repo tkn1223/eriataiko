@@ -216,6 +216,32 @@ describe('大会', () => {
   });
 });
 
+describe('公開の状態', () => {
+  test('新しい大会は、何も公開していない状態から始まる', async () => {
+    const { data, error } = await admin
+      .from('competitions')
+      .select('participants_released, draw_released, entry_released')
+      .eq('id', ids.competitionId)
+      .single();
+
+    expect(error).toBeNull();
+    expect(data).toEqual({
+      participants_released: false,
+      draw_released: false,
+      entry_released: false,
+    });
+  });
+
+  test('「組み合わせ」が公開前のまま「当日の入場」は公開できない（表の側でも守る）', async () => {
+    const { error } = await admin
+      .from('competitions')
+      .update({ entry_released: true })
+      .eq('id', ids.competitionId);
+
+    expect(error?.code).toBe('23514');
+  });
+});
+
 describe('会場', () => {
   // 会場は大会にぶら下がらない（毎年使い回す）ので、大会を消しても残る。
   // このテストで作ったものは、このテストの中で消す。

@@ -1,8 +1,9 @@
+import { blockedScreen } from '@/app/(app)/blocked';
 import { findCourtsData } from '@/db/courts';
 import { findCurrentCompetitionId } from '@/db/me';
 import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
 import { ErrorBlock } from '@/ui/components/error-block';
-import { getSession } from '@/server/session';
+import { checkPageAccess } from '@/server/page-access';
 import { loadCourtsPage } from '@/usecases/load-courts-page';
 import { CourtsPage } from '@/ui/courts/courts-page';
 
@@ -31,10 +32,11 @@ const NOT_FOUND_MESSAGE = '運営の方に確認してください。';
  * 仕様: docs/specs/2026-09-19-courts-real-data.md
  */
 export default async function Page() {
-  const state = await loadCourtsPage(
-    { findCurrentCompetitionId, findCourtsData },
-    await getSession()
-  );
+  // **データを読む前に**確かめる（公開前の点や名前を端末に送らないため）
+  const access = await checkPageAccess('courts');
+  if (access.kind !== 'open') return blockedScreen('courts', access);
+
+  const state = await loadCourtsPage({ findCurrentCompetitionId, findCourtsData }, access.session);
 
   if (state.kind === 'connection-error') {
     return (

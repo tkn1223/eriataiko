@@ -20,14 +20,21 @@ import type { ParticipantsView } from '@/usecases/build-participants-view';
  *
  * 仕様: docs/specs/2026-12-30-staged-publish.md（PR 1）
  */
-export function ParticipantsPage({ view }: { view: ParticipantsView }) {
+export function ParticipantsPage({
+  view,
+  showBackToBracket = true,
+}: {
+  view: ParticipantsView;
+  /** 参加者一覧だけを公開している時期は、戻る先（対戦表）がまだ見られないので出さない。 */
+  showBackToBracket?: boolean;
+}) {
   const [filter, setFilter] = useState(NO_FILTER);
   const result = filterParticipants(view.groups, filter);
 
   return (
     <main className="mx-auto max-w-md px-3 pt-1 pb-4">
       <ParticipantsSubtitle total={view.total} />
-      <BackToBracket />
+      {showBackToBracket && <BackToBracket />}
 
       {view.total === 0 ? (
         <p className="court-card mt-2 rounded-[18px] px-[14px] py-5 text-center text-[15px] font-black">

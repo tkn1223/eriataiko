@@ -1,7 +1,9 @@
+import { blockedScreen } from '@/app/(app)/blocked';
 import { findBracketData } from '@/db/bracket';
 import { findCurrentCompetition } from '@/db/competition';
 import { countListedParticipants } from '@/db/participants';
-import { getSession } from '@/server/session';
+import { showsParticipantsEntrance } from '@/domain/release';
+import { checkPageAccess } from '@/server/page-access';
 import { loadBracketPage } from '@/usecases/load-bracket-page';
 import { BracketPage } from '@/ui/bracket/bracket-page';
 import { ParticipantsLink } from '@/ui/bracket/participants-link';
@@ -36,9 +38,16 @@ const NO_LEAGUE_MESSAGE = '組み合わせが決まるまで、もうしばら�
  * 仕様: docs/specs/2026-10-07-bracket-real-data.md
  */
 export default async function Page() {
+  // **データを読む前に**確かめる（公開前の組み合わせを端末に送らないため）
+  const access = await checkPageAccess('bracket');
+  if (access.kind !== 'open') return blockedScreen('bracket', access);
+  const showParticipantsLink = access.release
+    ? showsParticipantsEntrance(access.release, access.isAdmin)
+    : true;
+
   const state = await loadBracketPage(
     { findCurrentCompetition, findBracketData, countListedParticipants },
-    await getSession()
+    access.session
   );
 
   if (state.kind === 'connection-error') {
@@ -61,7 +70,7 @@ export default async function Page() {
     return (
       <div className="bg-paper min-h-dvh px-4 py-8">
         {/* 名簿は組み合わせより先に決まるので、ここからも参加者一覧を開けるようにする */}
-        <ParticipantsLink count={state.participantCount} />
+        {showParticipantsLink && <ParticipantsLink count={state.participantCount} />}
         <ErrorBlock heading={NO_LEAGUE_HEADING} message={NO_LEAGUE_MESSAGE} />
       </div>
     );
@@ -74,7 +83,8 @@ export default async function Page() {
       standings={state.view.standings}
       koBracket={state.view.koBracket}
       truncated={state.view.truncated}
-      participantCount={state.participantCount}
+      participantCount={showParticipantsLink ? state.participantCount : null}
+      showParticipantsLink={showParticipantsLink}
     />
   );
 }

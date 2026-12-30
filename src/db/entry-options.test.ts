@@ -26,10 +26,4 @@ describe('findEntryOptions', () => {
 
     expect(numbers).toEqual([...numbers].sort((a, b) => a - b));
   });
-
-  test('合言葉が要るかどうかが入っている', async () => {
-    const { passcodeRequired } = await findEntryOptions();
-
-    expect(typeof passcodeRequired).toBe('boolean');
-  });
 });

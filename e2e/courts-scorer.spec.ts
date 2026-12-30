@@ -13,7 +13,6 @@ import {
   setMatchScorerDirectly,
   shiftMatchScorerTime,
 } from './helpers/courts-scenario';
-import { loadTestEnv } from '../tests/load-env.mjs';
 
 /**
  * 得点入力の担当（docs/specs/2026-10-14-match-scorer.md）の画面確認。
@@ -523,8 +522,6 @@ test.describe('送れていない点があるまま、別の人として入り�
     await page.getByRole('button', { name: /名前を選ぶ画面に戻る/ }).click();
     await page.getByRole('button', { name: new RegExp(who.team) }).click();
     await page.getByRole('button', { name: new RegExp(who.name) }).click();
-    await page.getByPlaceholder('当日配布された合言葉').fill(loadTestEnv().TOURNAMENT_PASSCODE);
-    await page.getByRole('button', { name: '入場する' }).click();
     await expect(courtCard(page, LIVE_COURT)).toBeVisible();
   }
 

@@ -14,4 +14,10 @@ export const TABS = [
   { href: '/me', label: 'myページ', icon: 'user' },
 ] as const;
 
+/**
+ * 当日の入場を公開するまで、メニューに「参加者」を出すときの項目（当日は対戦表の中から開く）。
+ * どの項目を出すかは `src/domain/release.ts` の `menuHrefs` が決める。
+ */
+export const PARTICIPANTS_TAB = { href: '/participants', label: '参加者', icon: 'users' } as const;
+
 export type TabHref = (typeof TABS)[number]['href'];

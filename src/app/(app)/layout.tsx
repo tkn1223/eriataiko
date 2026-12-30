@@ -1,39 +1,35 @@
-import { redirect } from 'next/navigation';
 import { AppShell } from '@/ui/app-shell';
 import { TOURNAMENT_NAME } from '@/config/tournament';
 import { findCurrentCompetition } from '@/db/competition';
-import { getSession } from '@/server/session';
+import { MATCH_DAY_MENU, menuHrefs } from '@/domain/release';
+import { isAdmin } from '@/server/admin-session';
 
 /**
- * メニュー付き画面すべての外枠。
+ * メニュー付き画面すべての外枠。大会名・下のメニュー・管理者の［管理］を出す。
  *
- * **入場していない人はここで入場画面へ送る。** 5 つのタブはすべてこの
- * レイアウトの下にあるので、1 か所で足りる。`/enter` はこの外にあるため、
- * 追い返し続ける輪にはならない。
- *
- * **観戦者も「入場した人」として通す。** 観戦の入口を押した人が大会の画面を
- * 見られないと、その入口が意味を持たない。
- *
- * これは**守りではなく入口の案内**。書き込みは requirePlayer() が別に
- * 止めており、読み取りは元々誰でも見てよいデータ（docs/security.md）。
+ * **ここでは画面を止めない。** 見せてよいかは各ページが `checkPageAccess` で確かめる
+ * （外枠は画面を移っても描き直されないため。src/server/page-access.ts）。
  */
 export default async function AppLayout({ children }: LayoutProps<'/'>) {
-  if (!(await getSession())) redirect('/enter');
+  const admin = await isAdmin();
 
-  return <AppShell title={await headerTitle()}>{children}</AppShell>;
-}
-
-/**
- * ヘッダーに出す大会名。読めなければ控えの文字を出す。
- *
- * **ここで落とさない。** 失敗をそのまま投げると、ヘッダーのために
- * メニュー付きの画面が全部真っ白になる。つながらないことは各ページが
- * 日本語で知らせるので、外枠は控えの文字で立っていればよい。
- */
-async function headerTitle(): Promise<string> {
+  // **読めなくても落とさない。** 失敗をそのまま投げると、ヘッダーのために
+  // メニュー付きの画面が全部真っ白になる。つながらないことは各ページが
+  // 日本語で知らせるので、外枠は控えの文字と今までのメニューで立っていればよい
+  let competition = null;
   try {
-    return (await findCurrentCompetition())?.name ?? TOURNAMENT_NAME;
+    competition = await findCurrentCompetition();
   } catch {
-    return TOURNAMENT_NAME;
+    competition = null;
   }
+
+  return (
+    <AppShell
+      title={competition?.name ?? TOURNAMENT_NAME}
+      menu={competition ? menuHrefs(competition.release, admin) : MATCH_DAY_MENU}
+      isAdmin={admin}
+    >
+      {children}
+    </AppShell>
+  );
 }

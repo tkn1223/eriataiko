@@ -12,12 +12,13 @@ const serverSchema = z.object({
   SESSION_SECRET: z.string().min(32, {
     message: '32 文字以上にしてください（openssl rand -base64 32）',
   }),
-  // 大会共通の合言葉。空文字なら合言葉チェックなしで入場できる（身内テスト用）。
-  TOURNAMENT_PASSCODE: z.string().default(''),
+  // 管理者の暗証番号（src/server/admin-session.ts）。空や 8 文字未満なら、誰もログインできない。
+  // 未設定でもほかの画面は動くように、空文字を既定にする。NEXT_PUBLIC_ を付けないこと。
+  ADMIN_PASSCODE: z.string().default(''),
 
   // ここから下 4 つは大会当日だけ動く「スプレッドシートへのバックアップ」用（docs/backup.md）。
   // 開発中は Google の実物に繋がないため、他の値と違って未設定でもビルド・テストを通す
-  // 必要があり、TOURNAMENT_PASSCODE と同じく空文字をデフォルトにしてある。
+  // 必要があり、ADMIN_PASSCODE と同じく空文字をデフォルトにしてある。
   // 実際に使うとき（src/app/api/backup/route.ts）は、空ならその場で日本語のエラーにする。
 
   // このバックアップ API を叩くための秘密のヘッダー値。GitHub Actions の secrets.BACKUP_SECRET と同じ値。
@@ -45,7 +46,7 @@ export function serverEnv() {
     cached = parseEnv(serverSchema, {
       SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
       SESSION_SECRET: process.env.SESSION_SECRET,
-      TOURNAMENT_PASSCODE: process.env.TOURNAMENT_PASSCODE ?? '',
+      ADMIN_PASSCODE: process.env.ADMIN_PASSCODE ?? '',
       BACKUP_SECRET: process.env.BACKUP_SECRET ?? '',
       GOOGLE_SERVICE_ACCOUNT_EMAIL: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL ?? '',
       GOOGLE_PRIVATE_KEY: process.env.GOOGLE_PRIVATE_KEY ?? '',
@@ -54,9 +55,4 @@ export function serverEnv() {
     });
   }
   return cached;
-}
-
-/** 合言葉が設定されているか（入場画面で入力欄を出すかの判定に使う）。 */
-export function isPasscodeRequired() {
-  return serverEnv().TOURNAMENT_PASSCODE.length > 0;
 }

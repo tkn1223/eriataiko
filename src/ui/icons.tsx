@@ -264,8 +264,9 @@ export function BadgeIcon({ className }: IconProps) {
 }
 
 /*
- * 参加者と虫めがねの印。Lucide（https://lucide.dev 、ISC ライセンス、
- * Copyright (c) Lucide Contributors）の `users` と `search` を写したもの。ライブラリは入れない。
+ * 参加者・虫めがね・鍵・歯車・ログアウトの印。Lucide（https://lucide.dev 、ISC ライセンス、
+ * Copyright (c) Lucide Contributors）の `users` `search` `lock` `settings` `log-out` を写したもの。
+ * ライブラリは入れない。
  */
 const LUCIDE_STROKE = {
   stroke: 'currentColor',
@@ -293,6 +294,40 @@ export function SearchIcon({ className }: IconProps) {
       <g {...LUCIDE_STROKE}>
         <path d="m21 21-4.34-4.34" />
         <circle cx="11" cy="11" r="8" />
+      </g>
+    </Svg>
+  );
+}
+
+export function LockIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <g {...LUCIDE_STROKE}>
+        <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </g>
+    </Svg>
+  );
+}
+
+export function GearIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <g {...LUCIDE_STROKE}>
+        <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
+        <circle cx="12" cy="12" r="3" />
+      </g>
+    </Svg>
+  );
+}
+
+export function LogOutIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <g {...LUCIDE_STROKE}>
+        <path d="m16 17 5-5-5-5" />
+        <path d="M21 12H9" />
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
       </g>
     </Svg>
   );

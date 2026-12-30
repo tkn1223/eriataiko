@@ -1,7 +1,8 @@
+import { blockedScreen } from '@/app/(app)/blocked';
 import { findCurrentCompetitionId, findMyPageData } from '@/db/me';
 import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
 import { ErrorBlock } from '@/ui/components/error-block';
-import { getSession } from '@/server/session';
+import { checkPageAccess } from '@/server/page-access';
 import { buildMyPageView, type MyPageView } from '@/usecases/build-my-page-view';
 import { MyPage } from '@/ui/me/my-page';
 import { findEntryOptions, type EntryOptions } from '@/db/entry-options';
@@ -27,9 +28,12 @@ const NOT_FOUND_MESSAGE = '運営の方に確認してください。';
  * （得点のたびに全員が読み直すと Supabase の無料枠を使い切る）。
  */
 export default async function MePage() {
-  const session = await getSession();
+  // **データを読む前に**確かめる（公開前の名前や試合を端末に送らないため）
+  const access = await checkPageAccess('me');
+  if (access.kind !== 'open') return blockedScreen('me', access);
+  const { session } = access;
 
-  // 観戦者（まだ名前を選んでいない人）には、入場の名前選びを myページの中に出す。
+  // 観戦者（まだ名前を選んでいない人。管理者は入場していないこともある）には、入場の名前選びを myページの中に出す。
   // 選んで入ったら、そのまま自分の myページになる。
   if (!session || session.role === 'viewer') {
     return <ViewerNameChooser />;
@@ -115,7 +119,6 @@ async function ViewerNameChooser() {
         entrants={options.entrants}
         teams={options.teams}
         divisions={options.divisions}
-        passcodeRequired={options.passcodeRequired}
         embedded
         afterEnterPath="/me"
       />

@@ -1,9 +1,11 @@
 'use client';
 
+import NextLink from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { Page } from 'konsta/react';
 import { BottomNav } from '@/ui/bottom-nav';
-import { ShuttleIcon } from '@/ui/icons';
+import { GearIcon, ShuttleIcon } from '@/ui/icons';
+import type { MenuHref } from '@/domain/release';
 import { NavbarSubtitleSetterContext } from '@/ui/navbar-subtitle';
 
 /**
@@ -21,8 +23,21 @@ import { NavbarSubtitleSetterContext } from '@/ui/navbar-subtitle';
  *
  * **大会名は決め打ちせず、渡されたものを出す。** 表（`competitions.name`）から
  * 読むのは layout.tsx の役目。ここは画面の部品なので DB を知らない。
+ *
+ * **管理者の画面は参加者と同じで、違いは帯の右の［管理］だけ。**
  */
-export function AppShell({ title, children }: { title: string; children: ReactNode }) {
+export function AppShell({
+  title,
+  menu,
+  isAdmin = false,
+  children,
+}: {
+  title: string;
+  /** 下のメニューに出す行き先。省略は当日の 4 つ。 */
+  menu?: readonly MenuHref[];
+  isAdmin?: boolean;
+  children: ReactNode;
+}) {
   const [subtitle, setSubtitle] = useState<ReactNode>(null);
 
   return (
@@ -30,7 +45,10 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       <Page colors={{ bgIos: 'bg-page', bgMaterial: 'bg-page' }}>
         <header className="app-bar sticky top-0 z-10 px-[18px] pt-[calc(8px+env(safe-area-inset-top))] pb-[13px]">
           {/* シャトルと文字をひとかたまりにして帯の真ん中に置く。大会名が長いときは文字の側が縮んで … になる */}
-          <div className="flex items-center justify-center gap-3">
+          {/* ［管理］があるときは左右に同じだけ空ける。大会名が中央のまま、ボタンに重ならない */}
+          <div
+            className={`flex items-center justify-center gap-3 ${isAdmin ? 'relative px-[46px]' : ''}`}
+          >
             <ShuttleIcon className="size-9 shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]" />
             <div className="font-mincho min-w-0 text-center">
               {/* 見出しとして扱われるよう h1 にする */}
@@ -43,13 +61,23 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                 </p>
               )}
             </div>
+            {isAdmin && (
+              // 帯の直下に置くと `.app-bar > *` が位置の指定を上書きするので、この列の中に置く
+              <NextLink
+                href="/admin/releases"
+                className="absolute top-1/2 -right-2.5 flex min-h-11 min-w-12 -translate-y-1/2 flex-col items-center justify-center rounded-[11px] border border-white/25 px-2 text-[11px] leading-[14px] font-bold text-white"
+              >
+                <GearIcon className="size-5" />
+                管理
+              </NextLink>
+            )}
           </div>
         </header>
         {children}
         {/* 一番下の内容が、画面に貼り付いたメニューの裏に隠れないための余白 */}
         <div aria-hidden="true" className="h-24" />
       </Page>
-      <BottomNav />
+      <BottomNav items={menu} />
     </NavbarSubtitleSetterContext.Provider>
   );
 }

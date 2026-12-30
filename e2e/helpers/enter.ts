@@ -21,7 +21,7 @@ export async function enterAsViewer(page: Page) {
   }
 }
 
-// 鍵も合言葉も `.env.test` から読む（`e2e/helpers/long-name-player.ts` と同じ）。
+// 鍵は `.env.test` から読む（`e2e/helpers/long-name-player.ts` と同じ）。
 // ここに書き写すと、値を入れ直したときに片方だけ古いまま残る。
 const env = loadTestEnv();
 
@@ -55,12 +55,11 @@ async function findPlayerId(teamName: string, playerName: string): Promise<strin
 
 /**
  * 実在の参加者として入場しておく（`supabase/seed.sql` の名前）。
- * 観戦者と違い合言葉が要るので、テスト専用の合言葉を使う（`.env.test` と同じ値）。
  */
 export async function enterAsPlayer(page: Page, teamName: string, playerName: string) {
   const playerId = await findPlayerId(teamName, playerName);
   const response = await page.request.post('/api/session', {
-    data: { as: 'player', playerId, passcode: env.TOURNAMENT_PASSCODE },
+    data: { as: 'player', playerId },
   });
   if (!response.ok()) {
     throw new Error(`${playerName} として入場できませんでした（${response.status()}）`);

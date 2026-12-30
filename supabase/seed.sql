@@ -18,9 +18,12 @@ insert into public.halls (id, name, court_count) values
 on conflict (id) do nothing;
 
 -- court_count は「今年押さえた面数」。会場の 8 面のうち 8 面を使う年。
-insert into public.competitions (id, name, held_on, is_current, hall_id, court_count) values
+-- 画面テストは「当日」が前提なので、3 つとも公開しておく。
+insert into public.competitions
+  (id, name, held_on, is_current, hall_id, court_count,
+   participants_released, draw_released, entry_released) values
   ('c0000000-0000-4000-8000-000000000001', 'エリア対抗カップ 2027', '2027-01-22', true,
-   'e0000000-0000-4000-8000-000000000001', 8)
+   'e0000000-0000-4000-8000-000000000001', 8, true, true, true)
 on conflict (id) do nothing;
 
 insert into public.divisions (id, competition_id, name, sort_order) values

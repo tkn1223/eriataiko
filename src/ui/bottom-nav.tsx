@@ -3,6 +3,7 @@
 import NextLink from 'next/link';
 import { usePathname } from 'next/navigation';
 import { PARTICIPANTS_TAB, TABS } from '@/config/tabs';
+import { useHrefPrefix } from '@/ui/app-href';
 import { MATCH_DAY_MENU, type MenuHref } from '@/domain/release';
 import { BadgeIcon, BracketIcon, ScheduleIcon, ShuttleSpeedIcon, UsersIcon } from '@/ui/icons';
 
@@ -26,7 +27,12 @@ const ALL_TABS = [PARTICIPANTS_TAB, ...TABS];
  * メニューの増減は src/config/tabs.ts を直す。公開の状態でどれを出すかは `items` で受け取る。
  */
 export function BottomNav({ items = MATCH_DAY_MENU }: { items?: readonly MenuHref[] }) {
-  const pathname = usePathname();
+  // 試し用の画面（/mock/...）では、頭の文字を外して比べ、行き先には付ける
+  const prefix = useHrefPrefix();
+  const fullPathname = usePathname();
+  const pathname = fullPathname.startsWith(`${prefix}/`)
+    ? fullPathname.slice(prefix.length)
+    : fullPathname;
   const tabs = ALL_TABS.filter((tab) => items.includes(tab.href));
   // 「参加者」が無いとき、参加者一覧は対戦表の中から開く画面なので「対戦表」を現在地にする
   const currentPath =
@@ -47,7 +53,7 @@ export function BottomNav({ items = MATCH_DAY_MENU }: { items?: readonly MenuHre
         return (
           <NextLink
             key={tab.href}
-            href={tab.href}
+            href={`${prefix}${tab.href}`}
             // 色だけでは現在地が伝わらない人のための印
             aria-current={isCurrent ? 'page' : undefined}
             className={`font-mincho relative flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11.5px] leading-[14px] font-semibold ${

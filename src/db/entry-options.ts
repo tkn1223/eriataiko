@@ -18,14 +18,17 @@ export type EntryOptions = {
   divisions: EnterDivision[];
 };
 
-export async function findEntryOptions(): Promise<EntryOptions> {
+export async function findEntryOptions(
+  /** 省略は「いまの大会」。mock/ の画面だけが試し用の大会を渡す */
+  target?: { id: string; name: string }
+): Promise<EntryOptions> {
   // anon クライアントで読む = 観戦者にも同じものが見えることの確認になる。
   //
   // **大会はユーザーに選ばせない。** is_current が true の 1 件をここで決める。
   // 過去の大会にだけ出た人は一覧に出ない。
   const supabase = createSupabaseServerClient();
 
-  const competition = await findCurrentCompetition();
+  const competition = target ?? (await findCurrentCompetition());
   if (!competition) {
     return { competitionName: null, entrants: [], teams: [], divisions: [] };
   }

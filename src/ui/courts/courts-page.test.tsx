@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { LiveChange } from '@/ui/courts/apply-live-change';
+import { AppHrefProvider } from '@/ui/app-href';
 import { AppShell } from '@/ui/app-shell';
 import { CourtsPage } from '@/ui/courts/courts-page';
 import { appScoreSyncStore } from '@/ui/courts/use-score-sync';
@@ -2465,5 +2466,27 @@ describe('CourtsPage', () => {
         expect(within(card).queryByText(/たろう/)).not.toBeInTheDocument();
       });
     });
+  });
+});
+
+describe('CourtsPage（mock の画面）', () => {
+  test('全部終わったときの「対戦表を見る」は /mock/bracket', () => {
+    render(
+      <AppHrefProvider prefix="/mock">
+        <CourtsPage
+          board={[]}
+          stageLabel="団体戦"
+          completedMatches={90}
+          totalMatches={90}
+          canInput={false}
+          emptyReason="all-finished"
+          truncated={false}
+          myParticipantId={null}
+          scorerLabels={{}}
+        />
+      </AppHrefProvider>
+    );
+
+    expect(screen.getByRole('link', { name: /対戦表/ })).toHaveAttribute('href', '/mock/bracket');
   });
 });

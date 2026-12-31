@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { MatchRow } from '@/ui/matches/match-row';
+import { AppHrefProvider } from '@/ui/app-href';
 import { boardMatch } from '@/ui/matches/test-support';
 
 /**
@@ -162,5 +163,19 @@ describe('審判の名前（仕様 2026-12-30-fifth-rules.md）', () => {
     renderRow({});
 
     expect(screen.queryByText(/審判/)).not.toBeInTheDocument();
+  });
+});
+
+describe('MatchRow（mock の画面）', () => {
+  test('行を押すと /mock/matches/[matchId] が開く', () => {
+    render(
+      <AppHrefProvider prefix="/mock">
+        <ul>
+          <MatchRow match={boardMatch({ matchId: 'm-9', teamA, teamB })} />
+        </ul>
+      </AppHrefProvider>
+    );
+
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/mock/matches/m-9');
   });
 });

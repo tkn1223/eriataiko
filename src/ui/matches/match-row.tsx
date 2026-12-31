@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { useAppHref } from '@/ui/app-href';
 import { matchWinner, retiredSideOf } from '@/domain/match-rules';
 import { playedGameScores, type GameScore } from '@/domain/scoring';
 import { defaultShownGame } from '@/ui/courts/shown-game';
@@ -130,6 +131,7 @@ function captionOf(match: BoardMatch, location: string | undefined): string | nu
  * 仕様: docs/specs/2026-11-22-matches-redesign.md
  */
 export function MatchRow({ match, location }: Props) {
+  const appHref = useAppHref();
   const done = match.status === 'done';
   const winner = done ? matchWinner(match.scores, match.maxGameCount, match.ending) : null;
   const retiredSide = done ? retiredSideOf(match.ending) : null;
@@ -146,7 +148,7 @@ export function MatchRow({ match, location }: Props) {
       }`}
     >
       <Link
-        href={`/matches/${match.matchId}`}
+        href={appHref(`/matches/${match.matchId}`)}
         className="flex min-h-11 items-center gap-2 py-2.5 pr-2.5 pl-2"
       >
         <span className="flex w-[34px] shrink-0 flex-col items-center leading-tight">

@@ -21,12 +21,18 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        # 叩く先は「誰でも読める表」にする。表を消したり名前を変えたりしたら、ここも直す
+        # （operators を消したときに直し忘れ、404 で失敗し続けていた）。
+        # リポジトリは公開なので、名簿の表は使わない。読むのも id だけにする。
         run: |
           set -euo pipefail
           status=$(curl -sS -o /tmp/body -w '%{http_code}' \
-            "${SUPABASE_URL}/rest/v1/operators?select=id&limit=1" \
+            "${SUPABASE_URL}/rest/v1/competitions?select=id&limit=1" \
             -H "apikey: ${SUPABASE_ANON_KEY}" \
             -H "Authorization: Bearer ${SUPABASE_ANON_KEY}")
           echo "HTTP ${status}"
-          cat /tmp/body
-          test "${status}" = "200"
+          # 中身は失敗したときだけ出す（原因を調べるため）
+          if [ "${status}" != "200" ]; then
+            cat /tmp/body
+            exit 1
+          fi

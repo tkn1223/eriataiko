@@ -126,12 +126,18 @@ afterAll(async () => {
   if (error) throw new Error(`後片付けに失敗（人）: ${error.message}`);
 });
 
+/**
+ * 試合の並び順は 1 つの対戦の中で重複できない。乱数だとたまに重なって落ちる（実際に落ちた）ので
+ * 順番に振る。テストの中で直接指定している 5000 番台とぶつからないところから始める
+ */
+let nextOrderInMatchup = 10_000;
+
 /** 試合を 1 つ作る。既定は予選の対戦にぶら下げる */
 async function makeMatch(over: Record<string, unknown> = {}) {
   return insertOne('matches', {
     matchup_id: ids.leagueMatchupId,
     division_id: ids.divisionId,
-    order_in_matchup: Math.floor(Math.random() * 1_000_000),
+    order_in_matchup: nextOrderInMatchup++,
     ...over,
   });
 }

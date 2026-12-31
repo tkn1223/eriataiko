@@ -4,13 +4,18 @@ import { teamBgClass } from '@/domain/class-labels';
 import type { LeagueCard, Team } from '@/ui/bracket/types';
 
 type Props = {
+  /** 段の名前。見出し「◯◯の表」に使う。 */
+  stageName: string;
   teams: Team[];
+  /** その段の対戦だけ（同じ 2 チームの対戦がほかの段にもあるので、混ぜて渡さない）。 */
   cards: LeagueCard[];
   onSelectCard: (card: LeagueCard) => void;
   /** 自分のチームの番号。チームに入っていない人（観戦者など）は無い。 */
   selfTeamNumber?: number;
   /** 自分のチームの名前。右上の札に出す。自分のチームが無ければ無い。 */
   selfTeamName?: string;
+  /** 順位の公開前。勝ち負けと勝ち数を出さず、進み具合だけを出す。 */
+  resultsHidden?: boolean;
 };
 
 function findCard(cards: LeagueCard[], a: number, b: number) {
@@ -20,18 +25,26 @@ function findCard(cards: LeagueCard[], a: number, b: number) {
 }
 
 /**
- * 予選リーグの 4×4 星取表。
+ * 総当たりの段 1 つぶんの 4×4 星取表。
  *
  * 行・列とも同じチーム順で並べ、行チームから見た結果（勝ち/負け/引き分け/進行中/未実施）を
  * マスに出す。対戦が無い組み合わせは「－」、同じチーム同士は斜めの縞（押せない）。
  * 列の幅は表を等分する（table-fixed）。375px でも 4 チーム分が横に動かさずに収まるように、
  * 横に動かす枠は作らない。
  */
-export function LeagueMatrix({ teams, cards, onSelectCard, selfTeamNumber, selfTeamName }: Props) {
+export function LeagueMatrix({
+  stageName,
+  teams,
+  cards,
+  onSelectCard,
+  selfTeamNumber,
+  selfTeamName,
+  resultsHidden = false,
+}: Props) {
   return (
     <section className="court-card mb-3 rounded-[18px] p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="section-title flex-1 text-[18px]">予選リーグ表</h2>
+        <h2 className="section-title flex-1 text-[18px]">{stageName}の表</h2>
         {selfTeamName !== undefined && (
           <span className="text-gold-ink bg-gold-soft border-gold-mine rounded-md border px-2 py-[5px] text-[11px] font-bold">
             自分：{selfTeamName}
@@ -39,7 +52,9 @@ export function LeagueMatrix({ teams, cards, onSelectCard, selfTeamNumber, selfT
         )}
       </div>
       <p className="text-muted-ink text-[12px] leading-[1.7]">
-        左のチームから見た結果です。マスを押すと中身が見られます。
+        {resultsHidden
+          ? 'マスを押すと中身が見られます。'
+          : '左のチームから見た結果です。マスを押すと中身が見られます。'}
       </p>
 
       <div data-testid="league-matrix-scroll">
@@ -80,6 +95,7 @@ export function LeagueMatrix({ teams, cards, onSelectCard, selfTeamNumber, selfT
                           columnTeam={column}
                           card={findCard(cards, row.number, column.number)}
                           onSelectCard={onSelectCard}
+                          resultsHidden={resultsHidden}
                         />
                       )}
                     </td>
@@ -91,10 +107,12 @@ export function LeagueMatrix({ teams, cards, onSelectCard, selfTeamNumber, selfT
         </table>
       </div>
 
-      <div className="border-line border-t pt-2 text-[12px] leading-[1.7]">
-        <p className="text-ink-3 font-semibold">○ 勝ち　● 負け　△ 引き分け　未 未実施</p>
-        <p className="text-muted-ink">数字は、対戦内の勝ち試合数です。</p>
-      </div>
+      {!resultsHidden && (
+        <div className="border-line border-t pt-2 text-[12px] leading-[1.7]">
+          <p className="text-ink-3 font-semibold">○ 勝ち　● 負け　△ 引き分け　未 未実施</p>
+          <p className="text-muted-ink">数字は、対戦内の勝ち試合数です。</p>
+        </div>
+      )}
     </section>
   );
 }
@@ -122,11 +140,13 @@ function Cell({
   columnTeam,
   card,
   onSelectCard,
+  resultsHidden,
 }: {
   rowTeam: Team;
   columnTeam: Team;
   card: LeagueCard | undefined;
   onSelectCard: (card: LeagueCard) => void;
+  resultsHidden: boolean;
 }) {
   if (!card) {
     return <div className={`${CELL_BASE} border-line bg-fill-row text-gray-400`}>－</div>;
@@ -142,10 +162,10 @@ function Cell({
       type="button"
       onClick={() => onSelectCard(card)}
       aria-label={`${rowTeam.name} 対 ${columnTeam.name} の対戦`}
-      className={`${CELL_BASE} ${cellToneClass(card, own, opponent)}`}
+      className={`${CELL_BASE} ${cellToneClass(card, own, opponent, resultsHidden)}`}
     >
-      <CellMark card={card} own={own} opponent={opponent} />
-      {(card.status === 'done' || card.status === 'live') && (
+      <CellMark card={card} own={own} opponent={opponent} resultsHidden={resultsHidden} />
+      {!resultsHidden && (card.status === 'done' || card.status === 'live') && (
         <span className="tabular text-[12px] font-extrabold">
           {own}-{opponent}
         </span>
@@ -162,11 +182,16 @@ function rowResult(own: number | undefined, opponent: number | undefined) {
   return ownWins > opponentWins ? 'win' : 'loss';
 }
 
-function cellToneClass(card: LeagueCard, own: number | undefined, opponent: number | undefined) {
+function cellToneClass(
+  card: LeagueCard,
+  own: number | undefined,
+  opponent: number | undefined,
+  resultsHidden: boolean
+) {
   if (card.status === 'live') return 'bg-status-live border-cell-live-line text-status-live-ink';
   if (card.status === 'waiting') return 'bg-fill-row border-line text-ink-3';
   // 勝ちだけ金。負け・引き分けは灰色
-  return rowResult(own, opponent) === 'win'
+  return !resultsHidden && rowResult(own, opponent) === 'win'
     ? 'bg-gold-soft border-gold-mine text-gold-ink'
     : 'bg-fill-row border-line text-ink-2';
 }
@@ -175,16 +200,21 @@ function CellMark({
   card,
   own,
   opponent,
+  resultsHidden,
 }: {
   card: LeagueCard;
   own: number | undefined;
   opponent: number | undefined;
+  resultsHidden: boolean;
 }) {
   if (card.status === 'live') {
     return <span className="text-[11px] font-extrabold">試合中</span>;
   }
   if (card.status === 'waiting') {
     return <span className="text-[12px] font-bold">未</span>;
+  }
+  if (resultsHidden) {
+    return <span className="text-[12px] font-bold">終了</span>;
   }
   // 記号だけだと読み上げが「白丸」などになって意味が伝わらないので、role="img" と言葉を添える
   const result = rowResult(own, opponent);

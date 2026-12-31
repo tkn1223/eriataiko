@@ -13,14 +13,22 @@ export type SearchResult = {
   live: BoardMatch[];
   upcoming: BoardMatch[];
   done: BoardMatch[];
-  /** 終わった試合のうち、探した側の勝ち数・負け数。探した側が決まらない試合は数えない。 */
-  record: { wins: number; losses: number };
+  /**
+   * 終わった試合のうち、探した側の勝ち数・負け数。探した側が決まらない試合は数えない。
+   * 出してはいけないとき（`hideTeamRecord`）は null。
+   */
+  record: { wins: number; losses: number } | null;
 };
+
+function teamNameMatches(team: BoardMatch['teamA'], query: string): boolean {
+  return normalizeName(team.teamName ?? '').includes(query);
+}
 
 function sideMatches(team: BoardMatch['teamA'], query: string): boolean {
   // 「予選1位」のような未定の枠の名前は誰でもないので当てない
-  const names = [...team.players, team.teamName ?? ''];
-  return names.some((name) => normalizeName(name).includes(query));
+  return (
+    teamNameMatches(team, query) || team.players.some((name) => normalizeName(name).includes(query))
+  );
 }
 
 /** コート番号・試合順の順。コートが未定・順番が未定のものは最後。 */
@@ -30,9 +38,18 @@ function byCourtAndOrder(a: BoardMatch, b: BoardMatch): number {
   return court(a) - court(b) || order(a) - order(b);
 }
 
-export function searchMatches(board: BoardMatch[], rawQuery: string): SearchResult {
+/**
+ * `hideTeamRecord` は順位の公開前。チーム名に当たったときの勝敗はチームごとの合計なので出さない
+ * （仕様: docs/specs/2026-12-30-fifth-rules.md）。個人の名前だけに当たったときは出す。
+ */
+export function searchMatches(
+  board: BoardMatch[],
+  rawQuery: string,
+  { hideTeamRecord }: { hideTeamRecord: boolean }
+): SearchResult {
   const query = normalizeName(rawQuery);
-  const result: SearchResult = { live: [], upcoming: [], done: [], record: { wins: 0, losses: 0 } };
+  const record = { wins: 0, losses: 0 };
+  const result: SearchResult = { live: [], upcoming: [], done: [], record };
   if (query === '') return result;
 
   const hits = board
@@ -49,10 +66,15 @@ export function searchMatches(board: BoardMatch[], rawQuery: string): SearchResu
       const winner = matchWinner(match.scores, match.maxGameCount, match.ending);
       if (aHit !== bHit && winner !== null) {
         const searchedSide = aHit ? 'A' : 'B';
-        if (winner === searchedSide) result.record.wins += 1;
-        else result.record.losses += 1;
+        if (winner === searchedSide) record.wins += 1;
+        else record.losses += 1;
       }
     }
   }
-  return result;
+
+  // 1 試合でもチーム名に当たっていたら丸ごと出さない（一部だけ数えた勝敗は、チームの勝敗に見える）
+  const hitsTeamName = hits.some(
+    (match) => teamNameMatches(match.teamA, query) || teamNameMatches(match.teamB, query)
+  );
+  return hideTeamRecord && hitsTeamName ? { ...result, record: null } : result;
 }

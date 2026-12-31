@@ -15,13 +15,16 @@ const ITEMS: { target: ReleaseTarget; label: string; description: string }[] = [
   { target: 'participants', label: '参加者一覧', description: 'チームと部ごとの名前' },
   { target: 'draw', label: '組み合わせ', description: '進行表と対戦表' },
   { target: 'entry', label: '当日の入場', description: '入場画面・試合速報・myページ・点の入力' },
+  { target: 'standings', label: '順位', description: '順位表と、対戦表の勝ち負け' },
 ];
 
 /** 押せない理由。画面では押せないこと自体が分かるので、どうすれば押せるかを書く。 */
-const LOCKED_NOTE: Partial<Record<ReleaseTarget, string>> = {
-  draw: '「当日の入場」を公開している間は、公開前に戻せません',
-  entry: '「組み合わせ」を公開すると、選べるようになります',
-};
+function lockedNote(release: ReleaseState, target: ReleaseTarget): string | null {
+  if (releaseChangeError(release, target, !isReleased(release, target)) === null) return null;
+  if (target !== 'draw') return '「組み合わせ」を公開すると、選べるようになります';
+  const blocker = release.standingsReleased ? '順位' : '当日の入場';
+  return `「${blocker}」を公開している間は、公開前に戻せません`;
+}
 
 const NETWORK_ERROR = 'ネットワークに繋がりませんでした。電波を確認してください。';
 
@@ -104,7 +107,8 @@ export function ReleaseSettings({ release }: { release: ReleaseState }) {
         <ul className="divide-line divide-y">
           {ITEMS.map(({ target, label, description }) => {
             const on = isReleased(release, target);
-            const locked = releaseChangeError(release, target, !on) !== null;
+            const note = lockedNote(release, target);
+            const locked = note !== null;
             return (
               <li key={target} className="flex items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
@@ -120,9 +124,7 @@ export function ReleaseSettings({ release }: { release: ReleaseState }) {
                   </p>
                   <p className="text-icon-muted mt-0.5 text-[12px] font-semibold">{description}</p>
                   {locked && (
-                    <p className="text-icon-muted mt-0.5 text-[12px] font-semibold">
-                      {LOCKED_NOTE[target]}
-                    </p>
+                    <p className="text-icon-muted mt-0.5 text-[12px] font-semibold">{note}</p>
                   )}
                 </div>
                 <button

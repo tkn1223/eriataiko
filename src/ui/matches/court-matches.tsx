@@ -1,3 +1,4 @@
+import { courtName } from '@/domain/court-name';
 import { ClassChip } from '@/ui/components/class-chip';
 import { CourtStatusPill, segmentClass } from '@/ui/matches/match-parts';
 import { MatchRow } from '@/ui/matches/match-row';
@@ -37,7 +38,7 @@ export function CourtMatches({
   return (
     <div data-testid="court-matches" className="flex flex-col gap-1.5 pt-3">
       <h2 className="flex items-center gap-2 text-[26px] font-extrabold">
-        <span className="font-mincho font-black tracking-[0.02em]">コート{courtNumber}</span>
+        <span className="font-mincho font-black tracking-[0.02em]">{courtName(courtNumber)}</span>
         {classLabel && <ClassChip classLabel={classLabel} large />}
         <span className="ml-auto text-[12px]">
           <CourtStatusPill status={summary.status} />

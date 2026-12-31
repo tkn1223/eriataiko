@@ -60,7 +60,7 @@ describe('CourtCard', () => {
     renderCard();
 
     const card = screen.getByTestId('matches-court-card-1');
-    expect(within(card).getByText('コート1')).toBeInTheDocument();
+    expect(within(card).getByText('Aコート')).toBeInTheDocument();
     expect(within(card).getByText('1部')).toBeInTheDocument();
     expect(within(screen.getByTestId('court-status'))).toBeDefined();
     expect(screen.getByTestId('court-status')).toHaveTextContent('試合中');
@@ -71,7 +71,7 @@ describe('CourtCard', () => {
   test('カードを押すと onOpen にコート番号が渡る（そのコートの全試合を開く）', () => {
     const { onOpen } = renderCard();
 
-    fireEvent.click(screen.getByRole('button', { name: /コート1/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Aコート/ }));
 
     expect(onOpen).toHaveBeenCalledWith(1);
   });
@@ -159,6 +159,29 @@ describe('CourtCard', () => {
     expect(screen.getAllByRole('img', { name: 'あなた' })).toHaveLength(1);
   });
 
+  test('いまの試合と次の試合に「審判 ◯◯・◯◯」が、それぞれの名前の近くに出る', () => {
+    const [done, live, waiting] = court1();
+    renderCard([
+      { ...done, referees: { umpire: '終わりの人', lineJudge: null } },
+      { ...live, referees: { umpire: 'しゅしん', lineJudge: 'せんしん' } },
+      { ...waiting, referees: { umpire: null, lineJudge: 'つぎの人' } },
+    ]);
+
+    expect(screen.getByText('審判 しゅしん・せんしん').parentElement).toHaveTextContent(
+      'ハルキ・ミドリ'
+    );
+    expect(screen.getByText('審判 つぎの人').parentElement).toHaveTextContent(
+      'ケイ・ユイ vs シン・ヒナ'
+    );
+    expect(screen.queryByText(/終わりの人/)).not.toBeInTheDocument();
+  });
+
+  test('審判の無い試合のカードには「審判」の文字が出ない', () => {
+    renderCard();
+
+    expect(screen.queryByText(/審判/)).not.toBeInTheDocument();
+  });
+
   test('カードは scroll できるよう id を持つ（コート札で飛ぶ先）', () => {
     renderCard();
 
@@ -170,6 +193,6 @@ describe('CourtCard', () => {
   test('カードの押す部分は 44px 以上の高さ', () => {
     renderCard();
 
-    expect(screen.getByRole('button', { name: /コート1/ }).className).toMatch(/min-h-11/);
+    expect(screen.getByRole('button', { name: /Aコート/ }).className).toMatch(/min-h-11/);
   });
 });

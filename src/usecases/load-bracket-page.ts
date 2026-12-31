@@ -39,7 +39,8 @@ export type BracketPageState =
 
 export async function loadBracketPage(
   deps: LoadBracketPageDeps,
-  session: SessionForBracket
+  session: SessionForBracket,
+  options: { hideTotals?: boolean } = {}
 ): Promise<BracketPageState> {
   // 自分のチームの印を付けるのは、選手として入った人だけ（観戦者・未入場には付けない）。
   const playerId = session?.role === 'player' ? session.playerId : null;
@@ -53,7 +54,7 @@ export async function loadBracketPage(
       // 人数が読めないだけで、対戦表まで出なくならないようにする
       deps.countListedParticipants(competition.id).catch(() => null),
     ]);
-    const view = buildBracketView(data);
+    const view = buildBracketView(data, options);
     if (!view.hasLeagueMatchups) return { kind: 'no-league', participantCount };
     return { kind: 'ready', view, participantCount };
   } catch (error) {

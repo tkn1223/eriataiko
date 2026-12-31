@@ -56,6 +56,7 @@ const current = (flags: Record<string, boolean> = {}) => ({
   participants_released: false,
   draw_released: false,
   entry_released: false,
+  standings_released: false,
   ...flags,
 });
 
@@ -124,6 +125,22 @@ describe('PUT /api/admin/releases', () => {
     expect(response.status).toBe(409);
     expect((await response.json()).error).toContain('組み合わせ');
     expect(db.logs).toEqual([]);
+  });
+
+  test('「順位」は standings_released を書き換え、記録が残る', async () => {
+    await createAdminSession();
+    db.current = current({ draw_released: true });
+    expect((await put({ target: 'standings', released: true })).status).toBe(200);
+    expect(db.updates).toEqual([{ values: { standings_released: true }, id: 'c1' }]);
+    expect(db.logs[0]).toMatchObject({ action: 'release.publish' });
+  });
+
+  test('組み合わせが公開前だと「順位」は公開できない（409）', async () => {
+    await createAdminSession();
+    const response = await put({ target: 'standings', released: true });
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toContain('組み合わせ');
+    expect(db.updates).toEqual([]);
   });
 
   test('入力がおかしいと 400、いまの大会が無いと 404', async () => {

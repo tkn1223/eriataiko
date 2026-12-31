@@ -27,6 +27,8 @@ type Props = {
   stageLabel: string;
   completedMatches: number;
   totalMatches: number;
+  /** 順位の公開前。チーム名で探したときの「◯勝◯敗」（チームごとの合計）を出さない。 */
+  hideTeamRecord: boolean;
 };
 
 const COURT_PARAM = 'court';
@@ -57,6 +59,7 @@ export function MatchesPage({
   stageLabel,
   completedMatches,
   totalMatches,
+  hideTeamRecord,
 }: Props) {
   const { board, connection } = useLiveMatches(serverBoard);
   const [openCourt, setOpenCourt] = useState<number | null>(initialCourt);
@@ -160,7 +163,7 @@ export function MatchesPage({
       )}
 
       {board.length > 0 && searchActive && openedCourt === null && (
-        <SearchResults board={board} query={query} />
+        <SearchResults board={board} query={query} hideTeamRecord={hideTeamRecord} />
       )}
 
       {board.length > 0 && !searchActive && openedCourt === null && (

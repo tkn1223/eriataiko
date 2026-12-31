@@ -160,7 +160,7 @@ describe('大会データの表は anon から読めるが書けない', () => {
     };
     cases.participants = {
       insert: { competition_id: competition.id, player_id: sparePlayerId },
-      findInserted: { player_id: sparePlayerId },
+      findInserted: { competition_id: competition.id, player_id: sparePlayerId },
       update: { id: participant.id, column: 'player_id', value: sparePlayerId },
       keepId: participant.id,
     };
@@ -214,6 +214,40 @@ describe('大会データの表は anon から読めるが書けない', () => {
       update: { id: matchSetting.id, column: 'max_game_count', value: 7 },
       keepId: matchSetting.id,
     };
+
+    // 審判は seed に無いので、空の大会の中に 1 件作って確かめる（seed の試合に審判を足さないため）
+    const made = async (table: string, row: Record<string, unknown>) => {
+      const { data, error } = await admin.from(table).insert(row).select('id').single();
+      expect(error, `${table} の準備に失敗: ${error?.message}`).toBeNull();
+      return data!.id as string;
+    };
+    const inSpare = { competition_id: spareCompetitionId };
+    const spareDivisionId = await made('divisions', { ...inSpare, name: '審判の部' });
+    const spareStageId = await made('stages', { ...inSpare, name: '審判の段', format: 'league' });
+    const spareMatchupId = await made('matchups', {
+      stage_id: spareStageId,
+      round_name: '審判の対戦',
+      side_a_slot_label: 'あ',
+      side_b_slot_label: 'い',
+    });
+    const spareMatchId = await made('matches', {
+      matchup_id: spareMatchupId,
+      division_id: spareDivisionId,
+      order_in_matchup: 1,
+    });
+    const umpireId = await made('participants', { ...inSpare, player_id: player.id });
+    const otherId = await made('participants', { ...inSpare, player_id: sparePlayerId });
+    const refereeId = await made('match_referees', {
+      match_id: spareMatchId,
+      participant_id: umpireId,
+      role: 'umpire',
+    });
+    cases.match_referees = {
+      insert: { match_id: spareMatchId, participant_id: otherId, role: 'line_judge' },
+      findInserted: { match_id: spareMatchId, role: 'line_judge' },
+      update: { id: refereeId, column: 'participant_id', value: otherId },
+      keepId: refereeId,
+    };
   });
 
   afterAll(async () => {
@@ -236,6 +270,7 @@ describe('大会データの表は anon から読めるが書けない', () => {
     'matches',
     'match_players',
     'game_scores',
+    'match_referees',
   ];
 
   test.each(tables)('%s は読める（画面が anon で読むため）', async (table) => {
@@ -277,7 +312,7 @@ describe('大会データの表は anon から読めるが書けない', () => {
 });
 
 /**
- * 公開の状態（competitions の 3 列）。書き換えられると、誰でも公開前の画面を開けるようになる。
+ * 公開の状態（competitions の 4 列）。書き換えられると、誰でも公開前の画面を開けるようになる。
  * 「いまの大会」はほかのテストと共有しているので、専用の大会を作って試す。
  */
 describe('公開の状態は anon から書き換えられない', () => {
@@ -297,7 +332,7 @@ describe('公開の状態は anon から書き換えられない', () => {
     if (competitionId) await admin.from('competitions').delete().eq('id', competitionId);
   });
 
-  test.each(['participants_released', 'draw_released', 'entry_released'])(
+  test.each(['participants_released', 'draw_released', 'entry_released', 'standings_released'])(
     '%s は書き換えられない',
     async (column) => {
       await anon
@@ -307,13 +342,14 @@ describe('公開の状態は anon から書き換えられない', () => {
 
       const { data } = await admin
         .from('competitions')
-        .select('participants_released, draw_released, entry_released')
+        .select('participants_released, draw_released, entry_released, standings_released')
         .eq('id', competitionId)
         .single();
       expect(data).toEqual({
         participants_released: false,
         draw_released: false,
         entry_released: false,
+        standings_released: false,
       });
     }
   );

@@ -22,9 +22,11 @@ const WITH_LEAGUE: BracketViewInput = {
   myTeamId: 'team-2',
   divisions: [],
   teams: TEAMS,
+  stages: [{ id: 'stage-league', name: '予選リーグ', format: 'league', sortOrder: 10 }],
   matchups: [
     {
       id: 'matchup-1',
+      stageId: 'stage-league',
       stageFormat: 'league',
       stageSortOrder: 10,
       roundName: '予選 1回戦',
@@ -153,5 +155,13 @@ describe('対戦表の一番上に出す参加者の人数', () => {
     const result = await loadBracketPage(deps, PLAYER);
 
     expect(result).toMatchObject({ kind: 'ready', participantCount: null });
+  });
+});
+
+describe('順位の公開前', () => {
+  test('隠すように頼むと、順位を入れずに組み立てる', async () => {
+    const result = await loadBracketPage(fakeDeps(), VIEWER, { hideTotals: true });
+
+    expect(result).toMatchObject({ kind: 'ready', view: { standings: null } });
   });
 });

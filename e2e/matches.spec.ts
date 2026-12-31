@@ -1,3 +1,4 @@
+import { courtName } from '@/domain/court-name';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { enterAsPlayer, enterAsViewer } from './helpers/enter';
 import { takeScorer } from './helpers/scorer';
@@ -214,7 +215,7 @@ function courtCard(page: Page, courtNumber: number) {
 /** コート札（1a の上の列・1b の上の列）。カードの押す部分と取り違えないよう、名前の末尾が状態のものだけ。 */
 function courtChip(page: Page, courtNumber: number) {
   return page.getByRole('button', {
-    name: new RegExp(`^コート${courtNumber} (試合中|呼出中|全試合終了)$`),
+    name: new RegExp(`^${courtName(courtNumber)} (試合中|呼出中|全試合終了)$`),
   });
 }
 
@@ -403,7 +404,7 @@ test.describe('1c 探す', () => {
     await page.getByRole('searchbox').fill(NEXT_A[0]);
 
     await expect(row(page, 'next')).toBeVisible();
-    await expect(row(page, 'next')).toContainText(`コート${LIVE_COURT}`);
+    await expect(row(page, 'next')).toContainText(courtName(LIVE_COURT));
     await expect(row(page, 'live')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'やめる' }).click();
@@ -466,7 +467,7 @@ test.describe('試合の詳しい画面', () => {
     ).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('link', { name: /得点を訂正する/ })).toHaveCount(0);
 
-    await page.getByRole('link', { name: `コート${LIVE_COURT}の試合速報を開く` }).click();
+    await page.getByRole('link', { name: `${courtName(LIVE_COURT)}の試合速報を開く` }).click();
 
     await expect(page).toHaveURL(new RegExp(`/courts#court-${LIVE_COURT}$`));
     await expect(page.locator(`#court-${LIVE_COURT}`)).toBeInViewport();
@@ -487,7 +488,7 @@ test.describe('試合の詳しい画面', () => {
     await expect(table.getByTestId('result-row-A')).toContainText('棄権');
     await expect(page.getByText(/入力担当：/)).toContainText(NEXT_A[0]);
     await expect(page.getByRole('link', { name: /得点を訂正する/ })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: /予選リーグ表で見る/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /対戦表で見る/ })).toBeVisible();
   });
 
   test('一覧に無い試合の id を開くと、見つかりませんの画面になる', async ({ page }) => {

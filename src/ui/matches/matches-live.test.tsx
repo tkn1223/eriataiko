@@ -157,6 +157,7 @@ function PageUnderTest({
       stageLabel="予選リーグ"
       completedMatches={0}
       totalMatches={2}
+      hideTeamRecord={false}
     />
   );
 }

@@ -7,7 +7,7 @@ import {
 } from '@/domain/class-labels';
 import { matchOutcome, matchWinner, retiredSideOf } from '@/domain/match-rules';
 import { playedGameScores, type GameScore } from '@/domain/scoring';
-import type { MyMatch, MyProfile, MyRecord } from '@/ui/me/types';
+import type { MyMatch, MyProfile, MyRecord, RefereeDuty } from '@/ui/me/types';
 
 /**
  * `/me`（マイページ）を DB の行から組み立てる。DB も HTTP も触らない純粋な計算。
@@ -57,6 +57,11 @@ export type MyPageViewMatchRow = {
 
 export type MyPageViewDivisionRow = DivisionRow;
 
+export type MyPageViewRefereeRow = RefereeDuty & {
+  /** その試合の `matches.status`。 */
+  status: string;
+};
+
 export type MyPageViewInput = {
   /** 自分の participants.id。試合の中から自分がどちら側かを見分けるのに使う。 */
   myParticipantId: string;
@@ -72,6 +77,8 @@ export type MyPageViewInput = {
   divisions: MyPageViewDivisionRow[];
   /** 自分が出る試合すべて。 */
   matches: MyPageViewMatchRow[];
+  /** 自分が審判をする試合すべて（終わったものも含む）。 */
+  refereeDuties: MyPageViewRefereeRow[];
 };
 
 export type MyPageView = {
@@ -84,6 +91,8 @@ export type MyPageView = {
    * **試合中の試合は入れない**（本人は試合中に画面を見ない。仕様 2026-11-22-me-redesign.md）。
    */
   matches: MyMatch[];
+  /** 審判の担当（終わっていない試合だけ。早い順）。 */
+  refereeDuties: RefereeDuty[];
 };
 
 function findMySide(match: MyPageViewMatchRow, myParticipantId: string): 'a' | 'b' | null {
@@ -97,12 +106,15 @@ function playersOfSide(match: MyPageViewMatchRow, side: 'a' | 'b'): MyPageViewPl
 
 const LAST = Number.MAX_SAFE_INTEGER;
 
+/** 並べるのに要る列。出る試合と審判の担当で同じ並びにする。 */
+type ScheduledRow = { matchId: string; orderInCourt: number | null; courtNumber: number | null };
+
 /**
  * 未実施・終了の並び。「◯試合目」の若い順 → コート番号の若い順 → id。
  * コートは並行して進むので、試合目の数が時間の近さに近い。未定（null）は後ろ。
  * DB は行の順番を約束しないので、最後に id で決める（開き直すたびに並びが入れ替わらないように）。
  */
-function compareMatches(a: MyPageViewMatchRow, b: MyPageViewMatchRow): number {
+function compareMatches(a: ScheduledRow, b: ScheduledRow): number {
   const orderDiff = (a.orderInCourt ?? LAST) - (b.orderInCourt ?? LAST);
   if (orderDiff !== 0) return orderDiff;
   const courtDiff = (a.courtNumber ?? LAST) - (b.courtNumber ?? LAST);
@@ -227,5 +239,15 @@ export function buildMyPageView(input: MyPageViewInput): MyPageView {
 
   const record = buildPlayerRecord(finishedRecords);
 
-  return { profile, record, remainingCount, matches };
+  const refereeDuties = input.refereeDuties
+    .filter((duty) => duty.status !== 'done')
+    .sort(compareMatches)
+    .map(({ matchId, role, courtNumber, orderInCourt }) => ({
+      matchId,
+      role,
+      courtNumber,
+      orderInCourt,
+    }));
+
+  return { profile, record, remainingCount, matches, refereeDuties };
 }

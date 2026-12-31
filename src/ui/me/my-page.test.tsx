@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { MyPage } from '@/ui/me/my-page';
 import { NavbarSubtitleSetterContext } from '@/ui/navbar-subtitle';
-import type { MyMatch, MyProfile, MyRecord } from '@/ui/me/types';
+import type { MyMatch, MyProfile, MyRecord, RefereeDuty } from '@/ui/me/types';
 
 // 「名前を選ぶ画面に戻る」ボタンが画面を移すのに使う。ここでは押したあとまでは見ない
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }) }));
@@ -76,12 +76,19 @@ const lostMatch: MyMatch = {
 function renderPage(
   matches: MyMatch[],
   remainingCount = matches.filter((m) => m.status === 'waiting').length,
-  p = profile
+  p = profile,
+  refereeDuties: RefereeDuty[] = []
 ) {
   const setSubtitle = vi.fn();
   const view = render(
     <NavbarSubtitleSetterContext.Provider value={setSubtitle}>
-      <MyPage profile={p} record={record} remainingCount={remainingCount} matches={matches} />
+      <MyPage
+        profile={p}
+        record={record}
+        remainingCount={remainingCount}
+        matches={matches}
+        refereeDuties={refereeDuties}
+      />
     </NavbarSubtitleSetterContext.Provider>
   );
   return { ...view, setSubtitle };
@@ -126,7 +133,7 @@ describe('次の試合（金枠）', () => {
     const card = within(screen.getByTestId('next-match'));
 
     expect(card.getByText('次の試合')).toBeInTheDocument();
-    expect(card.getByText('コート1')).toBeInTheDocument();
+    expect(card.getByText('Aコート')).toBeInTheDocument();
     expect(card.getByText('3試合目')).toBeInTheDocument();
     expect(card.getByText('予選 2回戦')).toBeInTheDocument();
     expect(card.getByText('山田')).toBeInTheDocument();
@@ -184,7 +191,7 @@ describe('そのあとの試合', () => {
     expect(screen.getByTestId('match-later')).toHaveTextContent('vs 田中');
     expect(card.getByText('名古屋西')).toBeInTheDocument();
     expect(screen.getByTestId('match-later')).toHaveTextContent('山田 とペア');
-    expect(card.getByText('コート2')).toBeInTheDocument();
+    expect(card.getByText('Bコート')).toBeInTheDocument();
     expect(card.getByText('7試合目')).toBeInTheDocument();
   });
 
@@ -341,5 +348,29 @@ describe('出さないもの', () => {
     expect(screen.queryByText(/得失点/)).not.toBeInTheDocument();
     expect(screen.queryByText(/ゲーム\s*\d/)).not.toBeInTheDocument();
     expect(screen.queryByText('今大会の試合')).not.toBeInTheDocument();
+  });
+});
+
+describe('審判の担当（仕様 2026-12-30-fifth-rules.md）', () => {
+  const duties: RefereeDuty[] = [
+    { matchId: 'r1', role: 'umpire', courtNumber: 2, orderInCourt: 3 },
+    { matchId: 'r2', role: 'line_judge', courtNumber: null, orderInCourt: null },
+  ];
+
+  test('次の試合の札のすぐ下に、担当が「◯試合目 Bコート 主審（得点を入力）」の形で出る', () => {
+    renderPage([nextMatch, laterMatch], 2, profile, duties);
+
+    const section = screen.getByTestId('referee-duties');
+    expect(screen.getByTestId('next-match').nextElementSibling).toBe(section);
+    expect(within(section).getByRole('heading', { name: '審判の担当' })).toBeInTheDocument();
+    const [first, second] = within(section).getAllByRole('listitem');
+    expect(first).toHaveTextContent('3試合目Bコート主審（得点を入力）');
+    expect(second).toHaveTextContent('順番未定コート未定線審');
+  });
+
+  test('担当が無い人には、見出しごと出ない', () => {
+    renderPage([nextMatch]);
+
+    expect(screen.queryByText('審判の担当')).not.toBeInTheDocument();
   });
 });

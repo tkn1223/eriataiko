@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { courtLetter } from '@/domain/court-name';
 import { buildCompetitionPlan, parseCsv, summarizePlan } from '../scripts/lib/competition-csv.mjs';
 
 /**
@@ -423,5 +424,117 @@ describe('選手だけの取り込みと自己紹介の列', () => {
   test('試合.csv が空っぽ（見出しも無い）なら、今までどおり止める', () => {
     const { problems } = check({ matchesCsv: () => '' });
     expect(problems.join('\n')).toContain('試合.csv: 中身が空です');
+  });
+});
+
+describe('審判の列とコートの名前（仕様 2026-12-30-fifth-rules.md）', () => {
+  /** 見本の 試合.csv に「主審」「線審」の列を足す。cells は行番号 → [主審, 線審] */
+  const withReferees = (cells: Record<number, [string, string]>) => (text: string) =>
+    text
+      .trimEnd()
+      .split(/\r?\n/)
+      .map((line, index) => {
+        if (index === 0) return `${line},主審,線審`;
+        const [umpire, lineJudge] = cells[index + 1] ?? ['', ''];
+        return `${line},${umpire},${lineJudge}`;
+      })
+      .join('\n');
+  const matchesOf = (result: ReturnType<typeof check>) =>
+    result.plan!.matchups.flatMap((m) => m.matches);
+  /** 2 行目の試合のコートの欄を差し替える */
+  const courtOfFirstLine = (court: string) =>
+    editLine(2, (line) => {
+      const cells = line.split(',');
+      cells[7] = court;
+      return cells.join(',');
+    });
+
+  test('「主審」「線審」の列が無い 試合.csv は、これまでどおり取り込める', () => {
+    const result = check({});
+
+    expect(result.problems).toEqual([]);
+    expect(matchesOf(result).every((m) => m.umpire === null && m.lineJudge === null)).toBe(true);
+  });
+
+  test('列があっても、空の試合は審判なし。書いた試合には選手番号が入る', () => {
+    const result = check({ matchesCsv: withReferees({ 2: ['5013', '5025'] }) });
+
+    expect(result.problems).toEqual([]);
+    const [first, second] = matchesOf(result);
+    expect(first).toMatchObject({ umpire: 5013, lineJudge: 5025 });
+    expect(second).toMatchObject({ umpire: null, lineJudge: null });
+  });
+
+  test.each([
+    ['名簿に無い番号', ['9999', ''], /試合\.csv 2行目: 主審の選手番号 9999/],
+    ['数字でない値', ['', 'ハルキ'], /試合\.csv 2行目: 線審の選手番号 ハルキ/],
+    ['その試合に出る人', ['5001', ''], /試合\.csv 2行目: 主審の選手 5001 は、この試合に出る人/],
+    ['同じ人 2 回', ['5013', '5013'], /試合\.csv 2行目: 主審と線審が同じ人（選手番号 5013）/],
+  ] as const)('主審・線審に%sを書くと、行番号つきの日本語で止まる', (_, cells, expected) => {
+    const result = check({ matchesCsv: withReferees({ 2: [cells[0], cells[1]] }) });
+
+    expect(result.plan).toBeNull();
+    expect(result.problems.join('\n')).toMatch(expected);
+  });
+
+  test('「コート」の列に A と書いても 1 と書いても同じコートに入る', () => {
+    const byLetter = check({ matchesCsv: courtOfFirstLine('A') });
+    const byNumber = check({ matchesCsv: courtOfFirstLine('1') });
+
+    expect(byLetter.problems).toEqual([]);
+    expect(matchesOf(byLetter)[0].courtNumber).toBe(1);
+    expect(byLetter.plan).toEqual(byNumber.plan);
+  });
+
+  test.each([
+    ['主審', 'umpire', 'lineJudge'],
+    ['線審', 'lineJudge', 'umpire'],
+  ] as const)('「%s」の列だけでも取り込める', (label, filled, empty) => {
+    const result = check({
+      matchesCsv: (text) =>
+        text
+          .trimEnd()
+          .split(/\r?\n/)
+          .map((line, index) => `${line},${index === 0 ? label : index === 1 ? '5013' : ''}`)
+          .join('\n'),
+    });
+
+    expect(result.problems).toEqual([]);
+    expect(matchesOf(result)[0]).toMatchObject({ [filled]: 5013, [empty]: null });
+  });
+
+  test('片方は A、片方は 1 と書いても、同じコートの同じ順番の重なりが見つかる', () => {
+    const result = check({
+      matchesCsv: (text) => {
+        const lines = text.trimEnd().split(/\r?\n/);
+        const place = (index: number, court: string) => {
+          const cells = lines[index].split(',');
+          cells[7] = court;
+          cells[8] = '77';
+          lines[index] = cells.join(',');
+        };
+        place(1, 'A');
+        place(2, '1');
+        return lines.join('\n');
+      },
+    });
+
+    expect(result.problems.join('\n')).toMatch(
+      /3行目: コート 1 の 77 番目が 2行目と重なっています/
+    );
+  });
+
+  test('面数を超える文字（J は 10 面目）は、行番号つきで止まる', () => {
+    const result = check({ matchesCsv: courtOfFirstLine('J') });
+
+    expect(result.problems.join('\n')).toMatch(/試合\.csv 2行目.*コート.*A〜I.*1〜9/);
+  });
+
+  test('取り込みで読むコートの文字は、画面に出すコートの名前と同じ対応', () => {
+    for (let number = 1; number <= 9; number += 1) {
+      const result = check({ matchesCsv: courtOfFirstLine(courtLetter(number)) });
+      // ほかのコートの試合と順番が重なるのは、この確認では気にしない
+      expect(result.problems.join('\n')).not.toMatch(/コートは/);
+    }
   });
 });

@@ -24,6 +24,7 @@ function koMatch(id: string, overrides: Partial<KoMatch> = {}): KoMatch {
 /** 予選リーグ中の形: どの枠も空枠の名前だけ。 */
 const beforeLeagueEnds: KoBracketData = {
   leagueFinished: false,
+  leagueName: '団体戦',
   semifinals: [
     koMatch('semi-1', { slotA: empty('予選1位'), slotB: empty('予選4位') }),
     koMatch('semi-2', { slotA: empty('予選2位'), slotB: empty('予選3位') }),
@@ -249,16 +250,16 @@ describe('KoBracket', () => {
     expect(within(box).getByText('予選4位')).toBeInTheDocument();
   });
 
-  test('予選リーグ中は「組み合わせは予選リーグ終了後に確定します」と出す', () => {
+  test('総当たりの段が終わるまでは「組み合わせは団体戦終了後に確定します」と出す', () => {
     render(<KoBracket data={beforeLeagueEnds} />);
 
-    expect(screen.getByText('組み合わせは予選リーグ終了後に確定します')).toBeInTheDocument();
+    expect(screen.getByText('組み合わせは団体戦終了後に確定します')).toBeInTheDocument();
   });
 
   test('予選リーグが終わっていれば、その注記は出ない', () => {
     render(<KoBracket data={{ ...beforeLeagueEnds, leagueFinished: true }} />);
 
-    expect(screen.queryByText('組み合わせは予選リーグ終了後に確定します')).not.toBeInTheDocument();
+    expect(screen.queryByText('組み合わせは団体戦終了後に確定します')).not.toBeInTheDocument();
   });
 
   test('進行中の対戦には「試合中」の札が出て、その数字（勝ち試合数）が出る', () => {

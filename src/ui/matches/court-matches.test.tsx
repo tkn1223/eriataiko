@@ -66,7 +66,7 @@ describe('CourtMatches', () => {
   test('コート名・状態の札・進み具合と残り試合数が出る', () => {
     render(<CourtMatches courtNumber={1} matches={matches} />);
 
-    expect(screen.getByRole('heading', { level: 2, name: /^コート1/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /^Aコート/ })).toBeInTheDocument();
     expect(screen.getByTestId('court-status')).toHaveTextContent('試合中');
     expect(screen.getByText('2/5 ・ 残り3')).toBeInTheDocument();
   });

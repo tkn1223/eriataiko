@@ -1,8 +1,10 @@
+import { courtName } from '@/domain/court-name';
 import { ClassChip } from '@/ui/components/class-chip';
 import {
   CourtStatusPill,
   MineDot,
   pairNameOf,
+  RefereeLine,
   segmentClass,
   TeamNameTag,
   TeamSwatch,
@@ -121,7 +123,7 @@ export function CourtCard({ courtNumber, matches, onOpen }: Props) {
       >
         <span className="flex items-center gap-2">
           <span className="font-mincho text-[21px] font-black tracking-[0.02em] whitespace-nowrap">
-            コート{courtNumber}
+            {courtName(courtNumber)}
           </span>
           {current && <ClassChip classLabel={current.classLabel} large />}
           <span className="ml-auto">
@@ -152,6 +154,7 @@ export function CourtCard({ courtNumber, matches, onOpen }: Props) {
                       .map((game) => `第${game.gameNumber}G ${game.sideAScore}-${game.sideBScore}`)
                       .join(' ・ ')}`}
             </span>
+            <RefereeLine match={current} />
           </span>
         )}
 
@@ -170,8 +173,9 @@ export function CourtCard({ courtNumber, matches, onOpen }: Props) {
                   <span className="shrink-0 rounded-md bg-[#2b2b2b] px-2 py-0.5 text-[11px] font-extrabold text-white">
                     次
                   </span>
-                  <span className="min-w-0 truncate text-[13.5px] font-bold">
-                    {nextMatchName(next)}
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[13.5px] font-bold">{nextMatchName(next)}</span>
+                    <RefereeLine match={next} />
                   </span>
                 </>
               ) : (

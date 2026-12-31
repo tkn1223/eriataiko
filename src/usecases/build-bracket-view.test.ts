@@ -54,6 +54,7 @@ function leagueMatchup(
 ): BracketViewMatchupRow {
   return {
     id,
+    stageId: 'stage-league',
     stageFormat: 'league',
     stageSortOrder: 10,
     roundName: '予選 1回戦',
@@ -66,6 +67,20 @@ function leagueMatchup(
   };
 }
 
+/** 対戦が属する段の一覧（段の名前は id で決める）。 */
+function stagesOf(matchups: BracketViewMatchupRow[]) {
+  const names: Record<string, string> = {
+    'stage-league': '予選リーグ',
+    'stage-ko': '決勝トーナメント',
+  };
+  return [...new Map(matchups.map((m) => [m.stageId, m])).values()].map((m) => ({
+    id: m.stageId,
+    name: names[m.stageId] ?? m.stageId,
+    format: m.stageFormat,
+    sortOrder: m.stageSortOrder,
+  }));
+}
+
 function input(
   matchups: BracketViewMatchupRow[],
   overrides: Partial<BracketViewInput> = {}
@@ -74,6 +89,7 @@ function input(
     myTeamId: null,
     divisions: DIVISIONS,
     teams: TEAMS,
+    stages: stagesOf(matchups),
     matchups,
     truncated: false,
     ...overrides,
@@ -253,7 +269,7 @@ describe('対戦の詳細（中の試合ごと）', () => {
 });
 
 describe('順位表', () => {
-  test('buildStandings の結果どおり（勝ち数 → ゲーム → 得失点）に並び、チーム番号が入る', () => {
+  test('buildStandings の結果どおりに並び、チーム番号と 3 つの数が入る', () => {
     const view = buildBracketView(
       input([
         leagueMatchup('m1', 'team-1', 'team-2', [match('a', 'done', [10, 21])]),
@@ -262,52 +278,59 @@ describe('順位表', () => {
       ])
     );
 
-    // team-2: 2 勝 / team-3: 1 勝 1 敗 / team-1・team-4: 0 勝 1 敗（得失点は team-4 が -2、team-1 が -11 で team-1 が下）
-    expect(view.standings.map((row) => [row.rank, row.teamNumber, row.wins, row.losses])).toEqual([
-      [1, 2, 2, 0],
-      [2, 3, 1, 1],
-      [3, 4, 0, 1],
-      [4, 1, 0, 1],
+    expect(
+      view.standings!.map((row) => [
+        row.rank,
+        row.teamNumber,
+        row.stageWins,
+        row.matchWins,
+        row.totalPoints,
+      ])
+    ).toEqual([
+      [1, 2, 2, 2, 42],
+      [2, 3, 1, 1, 26],
+      [3, 4, 0, 0, 19],
+      [4, 1, 0, 0, 10],
     ]);
-    expect(view.standings[0]).toMatchObject({ gamesWon: 2, gamesLost: 0 });
+  });
+
+  test('①の段の名前が入る（並びがいちばん後ろの総当たりの段）', () => {
+    const battle = {
+      ...leagueMatchup('t1', 'team-1', 'team-2', [match('b', 'done', [15, 3])]),
+      stageId: 'stage-battle',
+      stageSortOrder: 15,
+    };
+    const view = buildBracketView(
+      input([leagueMatchup('m1', 'team-1', 'team-2', [match('a', 'done', [15, 3])]), battle])
+    );
+
+    expect(view.standingsStageName).toBe('stage-battle');
+    expect(view.standings!.find((row) => row.teamNumber === 1)).toMatchObject({
+      stageWins: 1,
+      matchWins: 2,
+    });
+  });
+
+  test('総当たりの段すべての試合が終わって初めて、順位が確定した印が付く', () => {
+    const warmup = leagueMatchup('m1', 'team-1', 'team-2', [match('a', 'done', [15, 3])]);
+    const battle = (status: 'live' | 'done') => ({
+      ...leagueMatchup('t1', 'team-1', 'team-2', [match('b', status, [15, 3])]),
+      stageId: 'stage-battle',
+      stageSortOrder: 15,
+    });
+
+    expect(buildBracketView(input([])).standingsFinal).toBe(false);
+    expect(buildBracketView(input([warmup, battle('live')])).standingsFinal).toBe(false);
+    expect(buildBracketView(input([warmup, battle('done')])).standingsFinal).toBe(true);
   });
 
   test('同率のチームは同じ順位になる', () => {
     const view = buildBracketView(input([]));
 
-    expect(view.standings.map((row) => row.rank)).toEqual([1, 1, 1, 1]);
+    expect(view.standings!.map((row) => row.rank)).toEqual([1, 1, 1, 1]);
   });
 
-  test('引き分けの数を持つ（画面が、引き分けのあるチームだけ「◯分」を出す）', () => {
-    const view = buildBracketView(
-      input([
-        leagueMatchup('m1', 'team-1', 'team-2', [
-          match('a', 'done', [21, 10]),
-          match('b', 'done', [10, 21], { orderInMatchup: 2 }),
-        ]),
-      ])
-    );
-
-    const team1 = view.standings.find((row) => row.teamNumber === 1)!;
-    const team3 = view.standings.find((row) => row.teamNumber === 3)!;
-    expect(team1).toMatchObject({ wins: 0, losses: 0, draws: 1 });
-    expect(team3.draws).toBe(0);
-  });
-
-  test('終わっていない対戦は順位表に数えない', () => {
-    const view = buildBracketView(
-      input([
-        leagueMatchup('m1', 'team-1', 'team-2', [
-          match('a', 'done', [21, 10]),
-          match('b', 'live', [3, 0], { orderInMatchup: 2 }),
-        ]),
-      ])
-    );
-
-    expect(view.standings.every((row) => row.wins === 0 && row.losses === 0)).toBe(true);
-  });
-
-  test('決勝トーナメントの対戦が終わっていても、予選の順位表の数字も並びも変わらない（#62）', () => {
+  test('決勝トーナメントの対戦が終わっていても、順位表の数字も並びも変わらない（#62）', () => {
     const league = [
       leagueMatchup('m1', 'team-1', 'team-2', [match('a', 'done', [21, 10])]),
       leagueMatchup('m2', 'team-3', 'team-4', [match('b', 'done', [21, 19])], 20),
@@ -315,6 +338,7 @@ describe('順位表', () => {
     // 予選で負けた team-2 が決勝で勝つ（数えてしまうと順位が入れ替わる）
     const knockout: BracketViewMatchupRow = {
       id: 'k1',
+      stageId: 'stage-ko',
       stageFormat: 'knockout',
       stageSortOrder: 20,
       roundName: '決勝',
@@ -330,8 +354,62 @@ describe('順位表', () => {
     const withKnockout = buildBracketView(input([...league, knockout]));
 
     expect(withKnockout.standings).toEqual(without.standings);
+    expect(withKnockout.standingsStageName).toBe('予選リーグ');
     // 決勝の対戦は星取表のマスにもならない
     expect(withKnockout.leagueCards).toEqual(without.leagueCards);
+  });
+});
+
+/** 仕様: docs/specs/2026-12-30-fifth-rules.md（PR 2） */
+describe('順位の公開前', () => {
+  const matchups = [
+    leagueMatchup('m1', 'team-1', 'team-2', [match('a', 'done', [21, 10])]),
+    leagueMatchup(
+      'm2',
+      'team-3',
+      'team-4',
+      [match('b', 'done', [21, 19]), match('c', 'live', [3, 1], { orderInMatchup: 2 })],
+      20
+    ),
+  ];
+  const hidden = () =>
+    buildBracketView(input(matchups, { myTeamId: 'team-3' }), { hideTotals: true });
+
+  test('順位も、対戦ごとの勝ち数も、組み立てる時点で入れない', () => {
+    const view = hidden();
+
+    expect(view.standings).toBeNull();
+    for (const card of view.leagueCards) {
+      expect(card).not.toHaveProperty('gamesWonA');
+      expect(card).not.toHaveProperty('gamesWonB');
+    }
+    expect(JSON.stringify(view)).not.toMatch(/stageWins|matchWins|totalPoints/);
+  });
+
+  test('対戦の状態、1 試合ごとの点と勝ち、自分のチームは残る', () => {
+    const view = hidden();
+
+    expect(view.leagueCards.map((card) => card.status)).toEqual(['done', 'live']);
+    expect(view.leagueCards[0].matches[0]).toMatchObject({
+      gamesWonA: 1,
+      gamesWonB: 0,
+      winner: 'A',
+    });
+    expect(view.selfTeamNumber).toBe(3);
+  });
+
+  test('トーナメントの勝ち上がり表は今までどおり', () => {
+    const knockout = ['s1', 's2', 'f', 't'].map((id, index): BracketViewMatchupRow => ({
+      ...leagueMatchup(id, 'team-1', 'team-2', [match(`${id}-m`, 'done', [21, 3])], index),
+      stageId: 'stage-ko',
+      stageFormat: 'knockout',
+      stageSortOrder: 20,
+    }));
+    const all = input([...matchups, ...knockout]);
+
+    expect(buildBracketView(all, { hideTotals: true }).koBracket).toEqual(
+      buildBracketView(all).koBracket
+    );
   });
 });
 
@@ -341,13 +419,15 @@ describe('自分のチームの印', () => {
   test('選手として入った人のチームの行にだけ isSelf が付く', () => {
     const view = buildBracketView(input(matchups, { myTeamId: 'team-3' }));
 
-    expect(view.standings.filter((row) => row.isSelf).map((row) => row.teamNumber)).toEqual([3]);
+    expect(view.standings!.filter((row) => row.isSelf).map((row) => row.teamNumber)).toEqual([3]);
+    expect(view.selfTeamNumber).toBe(3);
   });
 
   test('観戦者（myTeamId が null）にはどの行にも付かない', () => {
     const view = buildBracketView(input(matchups, { myTeamId: null }));
 
-    expect(view.standings.some((row) => row.isSelf)).toBe(false);
+    expect(view.standings!.some((row) => row.isSelf)).toBe(false);
+    expect(view.selfTeamNumber).toBeNull();
   });
 });
 
@@ -392,6 +472,7 @@ describe('決勝トーナメント（勝ち上がり表）', () => {
   ): BracketViewMatchupRow {
     return {
       id,
+      stageId: 'stage-ko',
       stageFormat: 'knockout',
       stageSortOrder: 20,
       roundName: `呼び方${id}`,
@@ -684,10 +765,86 @@ describe('棄権で終わった試合（点数に関係なく相手の勝ち）'
     const view = buildBracketView(input([leagueMatchup('m1', 'team-1', 'team-2', [retiredByA()])]));
 
     expect(view.leagueCards[0]).toMatchObject({ gamesWonA: 0, gamesWonB: 1 });
-    const rowOf = (teamNumber: number) => view.standings.find((r) => r.teamNumber === teamNumber)!;
-    expect([rowOf(1).wins, rowOf(1).losses]).toEqual([0, 1]);
-    expect([rowOf(2).wins, rowOf(2).losses]).toEqual([1, 0]);
-    // ゲーム数と得失点は点数のまま（team-1 は 1 ゲーム取り、+11）
-    expect([rowOf(1).gamesWon, rowOf(1).pointDiff]).toEqual([1, 11]);
+    const rowOf = (teamNumber: number) => view.standings!.find((r) => r.teamNumber === teamNumber)!;
+    expect([rowOf(1).stageWins, rowOf(1).matchWins]).toEqual([0, 0]);
+    expect([rowOf(2).stageWins, rowOf(2).matchWins]).toEqual([1, 1]);
+    // 総得点は入っている点のまま
+    expect([rowOf(1).totalPoints, rowOf(2).totalPoints]).toEqual([21, 10]);
+  });
+});
+
+describe('段ごとの対戦表（仕様 2026-12-30-fifth-rules.md）', () => {
+  const WARMUP = { id: 'warmup', name: '前哨戦', format: 'league', sortOrder: 10 };
+  const TEAM_BATTLE = { id: 'battle', name: '団体戦', format: 'league', sortOrder: 20 };
+
+  function inStage(
+    stage: typeof WARMUP,
+    id: string,
+    matches: BracketViewMatchRow[]
+  ): BracketViewMatchupRow {
+    return {
+      ...leagueMatchup(id, 'team-1', 'team-2', matches),
+      stageId: stage.id,
+      stageSortOrder: stage.sortOrder,
+    };
+  }
+
+  test('総当たりの段が 2 つあると、段が 2 つ返り、同じ 2 チームの対戦はそれぞれの段に分かれる', () => {
+    const view = buildBracketView(
+      input(
+        [
+          inStage(WARMUP, 'w1', [match('a', 'done', [15, 3])]),
+          inStage(TEAM_BATTLE, 't1', [match('b', 'waiting', null)]),
+        ],
+        { stages: [TEAM_BATTLE, WARMUP] }
+      )
+    );
+
+    expect(view.stages).toEqual([
+      { id: 'warmup', name: '前哨戦', format: 'league', finishedCount: 1, totalCount: 1 },
+      { id: 'battle', name: '団体戦', format: 'league', finishedCount: 0, totalCount: 1 },
+    ]);
+    expect(view.leagueCards.map((card) => [card.stageId, card.id])).toEqual([
+      ['warmup', 'w1'],
+      ['battle', 't1'],
+    ]);
+  });
+
+  test('いまの段は、始まっている試合がある段のうち、いちばん後ろ', () => {
+    const current = (first: 'done' | 'waiting', second: 'live' | 'waiting') =>
+      buildBracketView(
+        input(
+          [
+            inStage(WARMUP, 'w1', [match('a', first, null)]),
+            inStage(TEAM_BATTLE, 't1', [match('b', second, null)]),
+          ],
+          { stages: [WARMUP, TEAM_BATTLE] }
+        )
+      ).currentStageId;
+
+    expect(current('done', 'live')).toBe('battle');
+    expect(current('done', 'waiting')).toBe('warmup');
+    // どこも始まっていなければ最初の段
+    expect(current('waiting', 'waiting')).toBe('warmup');
+  });
+
+  test('対戦が 0 件の段もタブに出る（0/0）。段の名前が同じでも、対戦は id で分かれる', () => {
+    const sameName = { ...TEAM_BATTLE, name: WARMUP.name };
+    const view = buildBracketView(
+      input([inStage(WARMUP, 'w1', [match('a', 'live', null)])], { stages: [WARMUP, sameName] })
+    );
+
+    expect(view.stages.map((stage) => [stage.id, stage.name, stage.totalCount])).toEqual([
+      ['warmup', '前哨戦', 1],
+      ['battle', '前哨戦', 0],
+    ]);
+    expect(view.currentStageId).toBe('warmup');
+  });
+
+  test('段が 0 件なら、いまの段は無し', () => {
+    const view = buildBracketView(input([], { stages: [] }));
+
+    expect(view.stages).toEqual([]);
+    expect(view.currentStageId).toBeNull();
   });
 });

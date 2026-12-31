@@ -1,5 +1,6 @@
 'use client';
 
+import { courtName } from '@/domain/court-name';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { matchOutcome, matchWinner, retiredSideOf } from '@/domain/match-rules';
@@ -19,6 +20,7 @@ import {
 } from '@/ui/matches/match-parts';
 import { MatchesSubtitle } from '@/ui/matches/matches-subtitle';
 import { useLiveMatches } from '@/ui/matches/use-live-matches';
+import type { MatchReferees } from '@/ui/courts/types';
 import type { BoardMatch } from '@/ui/matches/types';
 
 type Props = {
@@ -45,7 +47,7 @@ const WHITE_BUTTON =
   'border-btn-line flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-xl border bg-white text-[14.5px] font-bold';
 
 function courtLabelOf(match: BoardMatch): string {
-  return match.courtNumber === null ? 'コート未定' : `コート${match.courtNumber}`;
+  return match.courtNumber === null ? 'コート未定' : courtName(match.courtNumber);
 }
 
 /** 「第2ゲームの途中で シン・ヒナ 棄権」。棄権した試合の最後のゲーム番号を使う。 */
@@ -212,7 +214,9 @@ function Neighbours({ match, board }: { match: BoardMatch; board: BoardMatch[] }
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="section-title text-[18px] text-[#666]">コート{match.courtNumber}の前後</h2>
+      <h2 className="section-title text-[18px] text-[#666]">
+        {courtName(match.courtNumber)}の前後
+      </h2>
       <ul className="border-line divide-line divide-y rounded-2xl border bg-white">
         {previous && (
           <li>
@@ -258,6 +262,16 @@ function NeighbourLink({ other, kind }: { other: BoardMatch; kind: '前' | '次'
         ›
       </span>
     </Link>
+  );
+}
+
+/** 審判の名前。終わった試合にも出す（誰が数えたかを後から確かめられるように）。 */
+function Referees({ referees }: { referees: MatchReferees }) {
+  return (
+    <p className="text-ink-3 flex flex-wrap gap-x-4 gap-y-0.5 text-[13px] font-bold">
+      {referees.umpire && <span>{`主審 ${referees.umpire}`}</span>}
+      {referees.lineJudge && <span>{`線審 ${referees.lineJudge}`}</span>}
+    </p>
   );
 }
 
@@ -345,7 +359,7 @@ export function MatchDetail({
             <path d="M5 12.5l4.5 4.5L19 7.5" />
           </svg>
           訂正しました
-          <span className="ml-auto text-[12px] font-bold">予選リーグ表・順位も更新済み</span>
+          <span className="ml-auto text-[12px] font-bold">対戦表も更新済み</span>
         </div>
       )}
 
@@ -385,6 +399,8 @@ export function MatchDetail({
           </span>
         </div>
 
+        {match.referees && <Referees referees={match.referees} />}
+
         {done ? (
           <>
             <ResultTable match={match} highlight={highlight} />
@@ -403,7 +419,7 @@ export function MatchDetail({
                 className="btn-plus flex min-h-12 items-center justify-center gap-2 rounded-xl text-[15px] font-bold"
               >
                 <LiveIcon className="text-gold-light size-5" />
-                コート{match.courtNumber}の試合速報を開く
+                {courtName(match.courtNumber)}の試合速報を開く
               </Link>
             )}
           </>
@@ -419,7 +435,7 @@ export function MatchDetail({
             </Link>
           )}
           <Link href="/bracket" className={WHITE_BUTTON}>
-            予選リーグ表で見る ›
+            対戦表で見る ›
           </Link>
         </div>
       )}

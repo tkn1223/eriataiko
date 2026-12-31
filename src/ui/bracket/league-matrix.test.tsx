@@ -11,7 +11,12 @@ const teams: Team[] = [
 ];
 
 function card(overrides: Partial<LeagueCard> & Pick<LeagueCard, 'id' | 'teamA' | 'teamB'>) {
-  return { status: 'waiting', matches: [], ...overrides } satisfies LeagueCard;
+  return {
+    stageId: 'stage-league',
+    status: 'waiting',
+    matches: [],
+    ...overrides,
+  } satisfies LeagueCard;
 }
 
 const cards: LeagueCard[] = [
@@ -27,14 +32,17 @@ function renderMatrix(
     onSelectCard?: (card: LeagueCard) => void;
     selfTeamNumber?: number;
     selfTeamName?: string;
+    resultsHidden?: boolean;
   } = {}
 ) {
   return render(
     <LeagueMatrix
+      stageName="予選リーグ"
       teams={teams}
       cards={overrides.cards ?? cards}
       selfTeamNumber={overrides.selfTeamNumber}
       selfTeamName={overrides.selfTeamName}
+      resultsHidden={overrides.resultsHidden}
       onSelectCard={overrides.onSelectCard ?? (() => {})}
     />
   );
@@ -106,7 +114,7 @@ describe('LeagueMatrix', () => {
   test('星取表のカードに「対戦中」「対戦終了」の数の文字は出ない', () => {
     renderMatrix();
 
-    expect(screen.getByRole('heading', { name: '予選リーグ表' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '予選リーグの表' })).toBeInTheDocument();
     expect(screen.queryByText(/対戦中|対戦終了/)).not.toBeInTheDocument();
   });
 
@@ -172,5 +180,42 @@ describe('LeagueMatrix', () => {
       screen.queryByRole('button', { name: '愛知南 対 愛知西 の対戦' })
     ).not.toBeInTheDocument();
     expect(screen.getAllByText('－').length).toBeGreaterThan(0);
+  });
+});
+
+/** 仕様: docs/specs/2026-12-30-fifth-rules.md（PR 2） */
+describe('LeagueMatrix（順位の公開前）', () => {
+  // 公開前の対戦には、勝ち数そのものが入っていない
+  const hiddenCards = cards.map(({ gamesWonA, gamesWonB, ...rest }) => {
+    void gamesWonA;
+    void gamesWonB;
+    return rest;
+  });
+  const cellOf = (row: string, column: string) =>
+    screen.getByRole('button', { name: `${row} 対 ${column} の対戦` });
+
+  test('マスには「未 / 試合中 / 終了」だけが出る', () => {
+    renderMatrix({ cards: hiddenCards, resultsHidden: true });
+
+    expect(cellOf('愛知南', '愛知中央')).toHaveTextContent(/^終了$/);
+    expect(cellOf('愛知中央', '愛知南')).toHaveTextContent(/^終了$/);
+    expect(cellOf('愛知中央', '愛知北')).toHaveTextContent(/^試合中$/);
+    expect(cellOf('愛知南', '愛知西')).toHaveTextContent(/^未$/);
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  test('勝ち負けが分かる色を使わない（終わったマスはどれも同じ見た目）', () => {
+    renderMatrix({ cards: hiddenCards, resultsHidden: true });
+
+    expect(cellOf('愛知南', '愛知中央').className).toBe(cellOf('愛知中央', '愛知南').className);
+    expect(cellOf('愛知南', '愛知中央').className).not.toContain('gold');
+  });
+
+  test('凡例を出さない', () => {
+    renderMatrix({ cards: hiddenCards, resultsHidden: true });
+
+    expect(screen.queryByText(/○ 勝ち/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/勝ち試合数/)).not.toBeInTheDocument();
+    expect(screen.getByText('マスを押すと中身が見られます。')).toBeInTheDocument();
   });
 });

@@ -30,7 +30,7 @@ test('選手として入場すると、本物の名前・チーム名・次の�
 
   const next = page.getByTestId('next-match');
   await expect(next.getByText('次の試合')).toBeVisible();
-  await expect(next.getByText('コート1')).toBeVisible();
+  await expect(next.getByText('Aコート')).toBeVisible();
   await expect(next.getByText('3試合目')).toBeVisible();
 
   await expect(page.getByText('終わった試合')).toBeVisible();
@@ -123,7 +123,7 @@ test.describe('長い名前の人', () => {
       await page.goto('/me');
 
       await expect(page.getByTestId('my-heading').getByText(LONG_NAME_PLAYER)).toBeVisible();
-      await expect(page.getByTestId('next-match').getByText('コート12')).toBeVisible();
+      await expect(page.getByTestId('next-match').getByText('Lコート')).toBeVisible();
       // 終わった試合（3 ゲーム）
       await expect(
         page.getByTestId('finished-card').getByText('21-19 / 18-21 / 21-15')

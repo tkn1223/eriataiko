@@ -4,13 +4,15 @@ import { useMemo } from 'react';
 import { NavbarSubtitle } from '@/ui/navbar-subtitle';
 
 /**
- * 上の帯の小見出し「対戦表 ・ 予選リーグ 3/6 対戦終了」。作りは進行表の `MatchesSubtitle` と同じ。
- * 予選の対戦が 1 つも無いときは「対戦表」だけ。
+ * 上の帯の小見出し「対戦表 ・ 団体戦 3/6 対戦終了」（選んでいるタブの段）。作りは進行表の `MatchesSubtitle` と同じ。
+ * その段の対戦が 1 つも無いときは「対戦表」だけ。
  */
 export function BracketSubtitle({
+  stageName,
   finishedCount,
   totalCount,
 }: {
+  stageName: string;
   finishedCount: number;
   totalCount: number;
 }) {
@@ -21,7 +23,7 @@ export function BracketSubtitle({
         対戦表
         {totalCount > 0 && (
           <>
-            {' ・ 予選リーグ '}
+            {` ・ ${stageName} `}
             <span className="tabular">
               {finishedCount}/{totalCount}
             </span>{' '}
@@ -30,7 +32,7 @@ export function BracketSubtitle({
         )}
       </NavbarSubtitle>
     ),
-    [finishedCount, totalCount]
+    [stageName, finishedCount, totalCount]
   );
   return content;
 }

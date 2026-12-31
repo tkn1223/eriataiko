@@ -18,6 +18,8 @@ export type MatchForCorrecting = {
 /** `correctMatch` が DB に求める操作の約束。実装は `src/db/matches.ts`。 */
 export type CorrectMatchRepository = {
   findMatch(matchId: string): Promise<MatchForCorrecting | null>;
+  /** その試合の大会での、その人の `participants.id`。参加者でなければ null（match-scorer.ts と同じ）。 */
+  findParticipantOfPlayer(input: { matchId: string; playerId: string }): Promise<string | null>;
   /** いま保存されている全ゲームの点。送られなかったゲームも含めて、書いたあとの勝敗を確かめるのに使う。 */
   findGameScores(matchId: string): Promise<GameScore[]>;
   /**
@@ -49,6 +51,8 @@ export const correctMatchBodySchema = z.object({
 
 export type CorrectMatchInput = {
   matchId: string;
+  /** 送ってきた人（入場の `playerId`）。 */
+  playerId: string;
   scores: GameScore[];
   retiredSide: 'A' | 'B' | null;
   /** テストで時刻を固定できるよう、呼び出し側から渡す。 */
@@ -71,6 +75,18 @@ export async function correctMatch(deps: CorrectMatchRepository, input: CorrectM
   const match = await deps.findMatch(input.matchId);
   if (!match) {
     throw new ApiError(404, 'その試合は見つかりませんでした。画面を更新してください。');
+  }
+  // mock/ の試し用の選手の入場は本番の画面とも共通なので、別の大会の人が直せないように確かめる
+  // （点の保存・終了・取り消しは、担当になる段階で同じ確認を通っている）
+  const participantId = await deps.findParticipantOfPlayer({
+    matchId: input.matchId,
+    playerId: input.playerId,
+  });
+  if (!participantId) {
+    throw new ApiError(
+      403,
+      'この大会の参加者として登録されていないため、得点を訂正できません。運営の方に知らせてください。'
+    );
   }
   if (match.status !== 'done') {
     throw new ApiError(409, STILL_PLAYING_MESSAGE);

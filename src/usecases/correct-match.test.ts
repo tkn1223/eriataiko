@@ -10,6 +10,7 @@ const NOW = new Date('2026-11-22T02:00:00Z');
 function fakeRepository(overrides: Partial<CorrectMatchRepository> = {}): CorrectMatchRepository {
   return {
     findMatch: vi.fn().mockResolvedValue({ id: 'match-1', status: 'done', maxGameCount: 3 }),
+    findParticipantOfPlayer: vi.fn().mockResolvedValue('participant-1'),
     findGameScores: vi.fn().mockResolvedValue([]),
     writeCorrection: vi.fn().mockResolvedValue(true),
     ...overrides,
@@ -27,7 +28,13 @@ function correct(
   scores = TWO_GAMES,
   retiredSide: 'A' | 'B' | null = null
 ) {
-  return correctMatch(deps, { matchId: 'match-1', scores, retiredSide, now: NOW });
+  return correctMatch(deps, {
+    matchId: 'match-1',
+    playerId: 'player-1',
+    scores,
+    retiredSide,
+    now: NOW,
+  });
 }
 
 describe('終わった試合の訂正', () => {
@@ -66,6 +73,20 @@ describe('断るとき（何も書かない）', () => {
   test('試合が無ければ 404', async () => {
     const deps = fakeRepository({ findMatch: vi.fn().mockResolvedValue(null) });
     await expect(correct(deps)).rejects.toMatchObject({ status: 404 });
+    expect(deps.writeCorrection).not.toHaveBeenCalled();
+  });
+
+  test('その試合の大会の参加者でない人は 403（試し用の選手が本番の試合を直せない）', async () => {
+    const deps = fakeRepository({ findParticipantOfPlayer: vi.fn().mockResolvedValue(null) });
+    await expect(correct(deps)).rejects.toMatchObject({
+      status: 403,
+      message:
+        'この大会の参加者として登録されていないため、得点を訂正できません。運営の方に知らせてください。',
+    });
+    expect(deps.findParticipantOfPlayer).toHaveBeenCalledWith({
+      matchId: 'match-1',
+      playerId: 'player-1',
+    });
     expect(deps.writeCorrection).not.toHaveBeenCalled();
   });
 

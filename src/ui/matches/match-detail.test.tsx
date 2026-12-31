@@ -1,5 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { AppHrefProvider } from '@/ui/app-href';
 import { MatchDetail } from '@/ui/matches/match-detail';
 import { boardMatch } from '@/ui/matches/test-support';
 import type { BoardMatch } from '@/ui/matches/types';
@@ -290,5 +291,32 @@ describe('審判（仕様 2026-12-30-fifth-rules.md）', () => {
     renderDetail('m-4');
 
     expect(screen.queryByText(/主審|線審/)).not.toBeInTheDocument();
+  });
+});
+
+describe('MatchDetail（mock の画面）', () => {
+  const renderMock = (matchId: string) =>
+    render(
+      <AppHrefProvider prefix="/mock">
+        <MatchDetail
+          board={board}
+          matchId={matchId}
+          scorerNames={{}}
+          canCorrect={false}
+          showCourtsLink
+          corrected={null}
+          stageLabel="前哨戦"
+          completedMatches={2}
+          totalMatches={90}
+        />
+      </AppHrefProvider>
+    );
+  const hrefs = () => screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+
+  test.each(['m-1', 'm-3', 'm-4', 'nothing'])('%s の中のリンクは全部 /mock/ の中', (matchId) => {
+    renderMock(matchId);
+
+    expect(hrefs().length).toBeGreaterThan(0);
+    for (const href of hrefs()) expect(href).toMatch(/^\/mock\//);
   });
 });

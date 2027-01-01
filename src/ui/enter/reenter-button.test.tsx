@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { AppHrefProvider } from '@/ui/app-href';
 import { ReenterButton } from '@/ui/enter/reenter-button';
 import { appScoreSyncStore } from '@/ui/courts/use-score-sync';
 
@@ -32,6 +33,17 @@ describe('入り直すボタン', () => {
 
     await waitFor(() => expect(push).toHaveBeenCalledWith('/enter'));
     expect(fetchMock).toHaveBeenCalledWith('/api/session', { method: 'DELETE' });
+  });
+
+  test('試し用の画面では、試し用の入場画面（/mock/enter）へ移る', async () => {
+    render(
+      <AppHrefProvider prefix="/mock">
+        <ReenterButton label="別の人として入り直す" />
+      </AppHrefProvider>
+    );
+    fireEvent.click(screen.getByRole('button', { name: '別の人として入り直す' }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/mock/enter'));
   });
 
   test('退場できたら、入場者がいなくなった（null）と預かり場所に知らせる', async () => {

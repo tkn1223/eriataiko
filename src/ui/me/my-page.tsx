@@ -22,11 +22,8 @@ type Props = {
   matches: MyMatch[];
   /** 審判の担当（終わっていない試合。早い順）。 */
   refereeDuties: RefereeDuty[];
-  /**
-   * お知らせの登録と「名前を選ぶ画面に戻る」を出すか。試し用の画面では false
-   * （戻るボタンは本物の入場の画面へ行く。人の切り替えは画面の上の欄でする）。
-   */
-  showAccountActions?: boolean;
+  /** お知らせの登録を出すか。試し用の画面では false（本物のお知らせの登録なので）。 */
+  showPushOptIn?: boolean;
 };
 
 /** 試合速報（court-live-card.tsx）と揃えた、白いカードの作り（角丸・薄い影）。 */
@@ -107,7 +104,7 @@ export function MyPage({
   remainingCount,
   matches,
   refereeDuties,
-  showAccountActions = true,
+  showPushOptIn = true,
 }: Props) {
   const waiting = matches.filter((match) => match.status === 'waiting');
   const finished = matches.filter((match) => match.status === 'done');
@@ -163,18 +160,14 @@ export function MyPage({
         </section>
       )}
 
-      {showAccountActions && (
-        <>
-          {/* お知らせの受け取り。MyPage は選手にしか出さないので、観戦者には出ない。
-              戻るボタンの前に置く（戻るボタンを一番下のままにするため） */}
-          <PushOptIn />
+      {/* お知らせの受け取り。MyPage は選手にしか出さないので、観戦者には出ない。
+          戻るボタンの前に置く（戻るボタンを一番下のままにするため） */}
+      {showPushOptIn && <PushOptIn />}
 
-          {/* 押した時点で退場し、チームを選ぶ最初の画面へ移る。確認は挟まない（位置が一番下なので誤タップしにくい） */}
-          <div className="border-line mt-2 border-t pt-5">
-            <ReenterButton label="‹ 名前を選ぶ画面に戻る" />
-          </div>
-        </>
-      )}
+      {/* 押した時点で退場し、チームを選ぶ最初の画面へ移る。確認は挟まない（位置が一番下なので誤タップしにくい） */}
+      <div className="border-line mt-2 border-t pt-5">
+        <ReenterButton label="‹ 名前を選ぶ画面に戻る" />
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { matchesLoadFailure } from '@/app/(app)/matches/load-failure';
 import { pageMetadata } from '@/config/page-meta';
 import { findMatchesBoardData } from '@/db/matches-board';
-import { loadMockViewer } from '@/server/mock-page';
+import { requireMockViewer } from '@/server/mock-page';
 import { MatchesPage } from '@/ui/matches/matches-page';
 import { loadMatchesPage } from '@/usecases/load-matches-page';
 
@@ -11,7 +11,7 @@ export const metadata = pageMetadata('matches');
 
 /** 試し用の進行表。本物（`(app)/matches`）と同じ部品を、試し用の大会で呼ぶ。 */
 export default async function Page({ searchParams }: PageProps<'/mock/matches'>) {
-  const { competition, session } = await loadMockViewer();
+  const { competition, session } = await requireMockViewer();
   if (!competition) return null;
 
   const courtParam = (await searchParams).court;

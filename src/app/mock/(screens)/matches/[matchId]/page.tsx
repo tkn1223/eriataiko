@@ -1,7 +1,7 @@
 import { matchesLoadFailure } from '@/app/(app)/matches/load-failure';
 import { pageMetadata } from '@/config/page-meta';
 import { findMatchesBoardData } from '@/db/matches-board';
-import { loadMockViewer } from '@/server/mock-page';
+import { requireMockViewer } from '@/server/mock-page';
 import { MatchDetail } from '@/ui/matches/match-detail';
 import { loadMatchesPage } from '@/usecases/load-matches-page';
 
@@ -15,7 +15,7 @@ export const metadata = pageMetadata('match');
  * 案内のリンクが mock/ の外へ出るため）。
  */
 export default async function Page({ params }: PageProps<'/mock/matches/[matchId]'>) {
-  const { competition, session } = await loadMockViewer();
+  const { competition, session } = await requireMockViewer();
   if (!competition) return null;
 
   const { matchId } = await params;

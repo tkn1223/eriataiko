@@ -5,7 +5,7 @@ import {
 } from '../tests/helpers/mock-competition';
 
 /**
- * 試し用の画面（/mock/...）。入場していなくても開け、帯が出て、リンクが mock/ の中に留まる。
+ * 試し用の画面（/mock/...）。本物と同じ流れで入り、帯が出て、リンクが mock/ の中に留まる。
  * 仕様: docs/specs/2026-12-31-mock-competition.md
  */
 
@@ -15,7 +15,6 @@ test.beforeAll(async () => {
 test.afterAll(deleteLocalMockCompetition);
 
 const BANNER = 'これは試しの画面です（本番の結果ではありません）';
-const person = (page: Page) => page.getByRole('combobox', { name: 'いまの自分' });
 
 /** 画面の中のリンクの行き先が、全部 /mock/ の中にある */
 async function expectLinksStayInMock(page: Page) {
@@ -26,26 +25,44 @@ async function expectLinksStayInMock(page: Page) {
   expect(hrefs.filter((href) => !href.startsWith('/mock/'))).toEqual([]);
 }
 
-/** 1 人目の選手を選んで、入り直しが終わるまで待つ */
-async function choosePlayer(page: Page) {
-  const value = await person(page).locator('optgroup option').first().getAttribute('value');
-  await person(page).selectOption(value!);
-  await expect(person(page)).toBeEnabled();
-  await expect(person(page)).toHaveValue(value!);
+/** 本物と同じ流れ（チームを選ぶ → 名前をタップ）で入る */
+async function enterAsPlayer(page: Page) {
+  await page.goto('/mock/enter');
+  await page.getByRole('button', { name: /中日本A/ }).click();
+  await page.getByRole('button', { name: /#9001/ }).click();
+  await expect(page).toHaveURL(/\/mock\/courts$/);
 }
 
-for (const path of ['/mock/courts', '/mock/matches', '/mock/bracket', '/mock/me']) {
-  test(`${path} は入場していなくても開け、帯が出て、リンクが mock/ に留まる`, async ({ page }) => {
-    await page.goto(path);
+const PATHS = ['/mock/courts', '/mock/matches', '/mock/bracket', '/mock/me'];
 
+test('まだ入っていなければ、どの画面も試し用の入場画面へ移り、帯が出る', async ({ page }) => {
+  for (const path of ['/mock', ...PATHS]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/mock\/enter$/);
+  }
+  await expect(page.getByText(BANNER)).toBeVisible();
+  await expect(page.getByText('あなたのチームを選んでください')).toBeVisible();
+});
+
+test('観戦で入ると全画面が見え、帯が出て、リンクが mock/ に留まる', async ({ page }) => {
+  await page.goto('/mock/enter');
+  await page.getByRole('button', { name: /観戦の方はこちら/ }).click();
+  await expect(page).toHaveURL(/\/mock\/courts$/);
+
+  for (const path of PATHS) {
+    await page.goto(path);
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.getByText(BANNER)).toBeVisible();
-    await expect(person(page)).toBeVisible();
     await expectLinksStayInMock(page);
-  });
-}
+  }
+  // 本物と同じく、観戦者の myページには名前選びが出る
+  await page.getByRole('button', { name: /中日本A/ }).click();
+  await page.getByRole('button', { name: /#9001/ }).click();
+  await expect(page.getByTestId('my-heading')).toBeVisible();
+});
 
 test('進行表の行から試合の詳しい画面へ行っても mock/ の中', async ({ page }) => {
+  await enterAsPlayer(page);
   await page.goto('/mock/matches?court=1');
   await page.locator('a[href^="/mock/matches/"]').first().click();
 
@@ -54,28 +71,30 @@ test('進行表の行から試合の詳しい画面へ行っても mock/ の中'
   await expectLinksStayInMock(page);
 });
 
-test('選手を選ぶとマイページがその人になり、お知らせと入り直しのボタンは出ない', async ({
+test('名前を選ぶとマイページがその人になり、「名前を選ぶ画面に戻る」で選び直せる', async ({
   page,
 }) => {
+  await enterAsPlayer(page);
   await page.goto('/mock/me');
-  await choosePlayer(page);
 
   await expect(page.getByTestId('my-heading')).toBeVisible();
-  await expect(page.getByText(/名前を選ぶ画面に戻る/)).toHaveCount(0);
   await expect(page.getByText(/お知らせ/)).toHaveCount(0);
+
+  await page.getByRole('button', { name: /名前を選ぶ画面に戻る/ }).click();
+  await expect(page).toHaveURL(/\/mock\/enter$/);
+  await expect(page.getByText('あなたのチームを選んでください')).toBeVisible();
 });
 
 for (const width of [390, 375]) {
-  test(`幅 ${width}px で、帯と「いまの自分」欄が横にはみ出さない`, async ({ page }) => {
+  test(`幅 ${width}px で、入場画面も試合速報も横にはみ出さない`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto('/mock/courts');
-    await choosePlayer(page);
+    const scrollWidth = () => page.evaluate(() => document.documentElement.scrollWidth);
 
-    for (const target of [page.getByText(BANNER), person(page)]) {
-      const box = (await target.boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(width);
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.goto('/mock/enter');
+    await expect(page.getByText(BANNER)).toBeVisible();
+    expect(await scrollWidth()).toBe(width);
+    await enterAsPlayer(page);
+    await expect(page.getByText(BANNER)).toBeVisible();
+    expect(await scrollWidth()).toBe(width);
   });
 }

@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { PAGE_META } from '@/config/page-meta';
 
 /** 画面を持たず、別の画面へ飛ばすだけのページ。タブ名を付けても誰も見ない。 */
-const REDIRECT_ONLY = ['src/app/(app)/page.tsx'];
+const REDIRECT_ONLY = ['src/app/(app)/page.tsx', 'src/app/mock/page.tsx'];
 
 function findPageFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

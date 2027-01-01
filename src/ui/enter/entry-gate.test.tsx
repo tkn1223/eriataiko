@@ -409,3 +409,17 @@ describe('画面の一番下', () => {
     expect(buttons[buttons.length - 1]).toHaveTextContent('管理者ログイン');
   });
 });
+
+describe('試し用の入場画面（mock/）', () => {
+  test('試し用の入口に送り、試し用の画面へ移る', async () => {
+    renderGate({ sessionPath: '/api/mock/session', afterEnterPath: '/mock/courts' });
+    fireEvent.click(screen.getByRole('button', { name: /愛知南/ }));
+    fireEvent.click(screen.getByRole('button', { name: /さとう/ }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/mock/courts'));
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/mock/session',
+      expect.objectContaining({ body: JSON.stringify({ as: 'player', playerId: 'p1' }) })
+    );
+  });
+});

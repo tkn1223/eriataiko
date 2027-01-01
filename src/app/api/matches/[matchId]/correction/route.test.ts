@@ -102,7 +102,20 @@ describe('PUT /api/matches/[matchId]/correction', () => {
     expect(scores[1]).toMatchObject({ side_a_score: 8, side_b_score: 3 });
   });
 
-  test('担当でも参加者でもない選手が、2 試合前の試合を終わったまま直せる', async () => {
+  test('この大会の参加者でない人は直せない（403）。何も変わらない', async () => {
+    const { matchId } = await makeDoneMatch();
+    enterAs(fixture.stranger);
+
+    const response = await PUT(
+      correctionRequest({ scores: CORRECTED, retiredSide: null }),
+      contextOf(matchId)
+    );
+
+    expect(response.status).toBe(403);
+    expect((await stateOf(matchId)).scores[1]).toMatchObject({ side_a_score: 8, side_b_score: 3 });
+  });
+
+  test('担当でも出場者でもない参加者が、2 試合前の試合を終わったまま直せる', async () => {
     const { matchId, finishedAt } = await makeDoneMatch();
     enterAs(fixture.people.minamiTaro.session);
 

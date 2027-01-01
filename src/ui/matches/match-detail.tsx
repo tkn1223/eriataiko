@@ -2,6 +2,7 @@
 
 import { courtName } from '@/domain/court-name';
 import Link from 'next/link';
+import { useAppHref } from '@/ui/app-href';
 import { useEffect, useState } from 'react';
 import { matchOutcome, matchWinner, retiredSideOf } from '@/domain/match-rules';
 import { playedGameScores, type GameScore } from '@/domain/scoring';
@@ -234,6 +235,7 @@ function Neighbours({ match, board }: { match: BoardMatch; board: BoardMatch[] }
 }
 
 function NeighbourLink({ other, kind }: { other: BoardMatch; kind: '前' | '次' }) {
+  const appHref = useAppHref();
   const names = `${pairNameOf(other.teamA)} vs ${pairNameOf(other.teamB)}`;
   let resultText: string | null = null;
   if (other.status === 'done') {
@@ -242,7 +244,7 @@ function NeighbourLink({ other, kind }: { other: BoardMatch; kind: '前' | '次'
   }
   return (
     <Link
-      href={`/matches/${other.matchId}`}
+      href={appHref(`/matches/${other.matchId}`)}
       className="flex min-h-12 items-center gap-2 px-3 text-[13.5px] font-bold"
     >
       <span
@@ -296,6 +298,7 @@ export function MatchDetail({
   completedMatches,
   totalMatches,
 }: Props) {
+  const appHref = useAppHref();
   const { board, connection } = useLiveMatches(serverBoard);
   const [highlight, setHighlight] = useState<number | null>(
     corrected !== null && corrected > 0 ? corrected : null
@@ -320,7 +323,10 @@ export function MatchDetail({
       <div className="mx-auto max-w-md px-3 py-6">
         {subtitle}
         <p className="text-center text-[15px] font-black">その試合は見つかりませんでした</p>
-        <Link href="/matches" className="mt-4 block min-h-11 text-center text-[14px] font-bold">
+        <Link
+          href={appHref('/matches')}
+          className="mt-4 block min-h-11 text-center text-[14px] font-bold"
+        >
           ‹ 進行表へ戻る
         </Link>
       </div>
@@ -328,7 +334,9 @@ export function MatchDetail({
   }
 
   const done = match.status === 'done';
-  const backHref = match.courtNumber === null ? '/matches' : `/matches?court=${match.courtNumber}`;
+  const backHref = appHref(
+    match.courtNumber === null ? '/matches' : `/matches?court=${match.courtNumber}`
+  );
   const scorerName = match.scorerParticipantId ? scorerNames[match.scorerParticipantId] : undefined;
 
   return (
@@ -415,7 +423,7 @@ export function MatchDetail({
             <LiveBoard match={match} />
             {showCourtsLink && match.courtNumber !== null && (
               <Link
-                href={`/courts#court-${match.courtNumber}`}
+                href={appHref(`/courts#court-${match.courtNumber}`)}
                 className="btn-plus flex min-h-12 items-center justify-center gap-2 rounded-xl text-[15px] font-bold"
               >
                 <LiveIcon className="text-gold-light size-5" />
@@ -429,12 +437,12 @@ export function MatchDetail({
       {done && (
         <div className="flex gap-2">
           {canCorrect && (
-            <Link href={`/matches/${match.matchId}/correct`} className={WHITE_BUTTON}>
+            <Link href={appHref(`/matches/${match.matchId}/correct`)} className={WHITE_BUTTON}>
               <PenIcon className="size-4" />
               得点を訂正する
             </Link>
           )}
-          <Link href="/bracket" className={WHITE_BUTTON}>
+          <Link href={appHref('/bracket')} className={WHITE_BUTTON}>
             対戦表で見る ›
           </Link>
         </div>

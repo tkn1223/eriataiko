@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { endingOfRetiredSide } from '@/domain/match-rules';
 import { hasAnyPoint, type GameScore } from '@/domain/scoring';
+import { useAppHref } from '@/ui/app-href';
 import { LiveDownNotice } from '@/ui/components/live-down-notice';
 import { NavbarSubtitle } from '@/ui/navbar-subtitle';
 import { applyLiveChange, carryOverReopened, type LiveChange } from '@/ui/courts/apply-live-change';
@@ -77,6 +78,7 @@ const SCORER_CLOCK_TICK_MS = 10_000;
  * 真っ白のままだと「アプリが壊れている？」と思われるので、理由ごとに言葉を変える。
  */
 function EmptyCourtsNotice({ reason }: { reason: CourtsEmptyReason }) {
+  const appHref = useAppHref();
   return (
     <div
       data-testid="courts-empty-notice"
@@ -95,7 +97,7 @@ function EmptyCourtsNotice({ reason }: { reason: CourtsEmptyReason }) {
           <p className="text-[15px] font-black">全部終わりました</p>
           <p className="mt-2 text-[13px] text-gray-500">結果は対戦表で見られます。</p>
           <Link
-            href="/bracket"
+            href={appHref('/bracket')}
             className="bg-ink mt-3 flex min-h-12 w-full items-center justify-center rounded-xl text-[15px] font-extrabold text-white"
           >
             対戦表を見る

@@ -374,3 +374,21 @@ describe('審判の担当（仕様 2026-12-30-fifth-rules.md）', () => {
     expect(screen.queryByText('審判の担当')).not.toBeInTheDocument();
   });
 });
+
+describe('MyPage（mock の画面）', () => {
+  test('お知らせの登録と「名前を選ぶ画面に戻る」を出さない', () => {
+    render(
+      <MyPage
+        profile={profile}
+        record={record}
+        remainingCount={1}
+        matches={[nextMatch]}
+        refereeDuties={[]}
+        showAccountActions={false}
+      />
+    );
+
+    expect(screen.queryByText(/名前を選ぶ画面に戻る/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/お知らせ/)).not.toBeInTheDocument();
+  });
+});

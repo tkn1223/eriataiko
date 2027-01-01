@@ -2,6 +2,7 @@ import 'server-only';
 
 import { cache } from 'react';
 import { createSupabaseServerClient } from '@/db/server';
+import { MOCK_HELD_ON } from '@/config/mock';
 import type { ReleaseState } from '@/domain/release';
 
 /**
@@ -34,3 +35,19 @@ export const findCurrentCompetition = cache(
     };
   }
 );
+
+/**
+ * 試し用の大会（mock/ の画面が見る大会）。開催日で見分ける。まだ入れていなければ null。
+ * 「いまの大会」は、開催日が同じでも返さない（本物を試し用として扱わないため）。
+ */
+export const findMockCompetition = cache(async (): Promise<{ id: string; name: string } | null> => {
+  const { data, error } = await createSupabaseServerClient()
+    .from('competitions')
+    .select('id, name')
+    .eq('held_on', MOCK_HELD_ON)
+    .eq('is_current', false)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data;
+});

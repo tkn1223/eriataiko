@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
+import { AppHrefProvider } from '@/ui/app-href';
 import { BottomNav } from '@/ui/bottom-nav';
 
 const mockPathname = vi.hoisted(() => vi.fn(() => '/courts'));
@@ -86,5 +87,28 @@ describe('BottomNav', () => {
     render(<BottomNav items={[]} />);
 
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+});
+
+describe('BottomNav（mock の画面）', () => {
+  const renderMock = () =>
+    render(
+      <AppHrefProvider prefix="/mock">
+        <BottomNav />
+      </AppHrefProvider>
+    );
+
+  test('行き先が /mock/ の中になり、現在地も分かる', () => {
+    mockPathname.mockReturnValue('/mock/matches/abc');
+    renderMock();
+
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/mock/courts',
+      '/mock/matches',
+      '/mock/bracket',
+      '/mock/me',
+    ]);
+    expect(screen.getByRole('link', { name: /進行表/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /試合速報/ })).not.toHaveAttribute('aria-current');
   });
 });

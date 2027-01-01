@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { findMockCompetition } from '@/db/competition';
 import { findEntryOptions } from '@/db/entry-options';
@@ -29,3 +30,13 @@ export const loadMockViewer = cache(async () => {
 
   return { competition, options, session, me };
 });
+
+/**
+ * mock/ の各画面が先頭で呼ぶ。まだ誰としても入っていなければ、本物と同じく入場画面へ送る。
+ * 試し用の大会が無いときは送らない（外枠が案内を出す）。
+ */
+export async function requireMockViewer() {
+  const viewer = await loadMockViewer();
+  if (viewer.competition && !viewer.session) redirect('/mock/enter');
+  return viewer;
+}

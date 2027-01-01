@@ -37,6 +37,8 @@ type Props = {
   embedded?: boolean;
   /** 入れたあとの行き先。省略は大会の画面（/）。埋め込みでは自分のいる画面を渡し、移ったあと読み直す。 */
   afterEnterPath?: string;
+  /** 入場を送る入口。試し用の画面（mock/）だけが別の入口を渡す。 */
+  sessionPath?: string;
   /** 画面の一番下に置くもの（管理者ログインの入口）。 */
   footer?: ReactNode;
 };
@@ -140,6 +142,7 @@ export function EntryGate({
   divisions,
   embedded = false,
   afterEnterPath = '/',
+  sessionPath = '/api/session',
   footer,
 }: Props) {
   const router = useRouter();
@@ -174,7 +177,7 @@ export function EntryGate({
     setBusy(true);
     appScoreSyncStore.beginEntrantChange();
     try {
-      const res = await fetch('/api/session', {
+      const res = await fetch(sessionPath, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),

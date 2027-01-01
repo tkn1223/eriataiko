@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useAppHref } from '@/ui/app-href';
 import { appScoreSyncStore } from '@/ui/courts/use-score-sync';
 
 /**
@@ -17,6 +18,7 @@ import { appScoreSyncStore } from '@/ui/courts/use-score-sync';
  */
 export function ReenterButton({ label }: { label: string }) {
   const router = useRouter();
+  const appHref = useAppHref();
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +36,7 @@ export function ReenterButton({ label }: { label: string }) {
       }
       appScoreSyncStore.endEntrantChange(null);
       // 移り終わるまでボタンは押せないままにする（二度押しで退場を 2 回送らない）
-      router.push('/enter');
+      router.push(appHref('/enter'));
     } catch {
       setError('ネットワークに繋がりませんでした。電波を確認してください。');
       setWorking(false);

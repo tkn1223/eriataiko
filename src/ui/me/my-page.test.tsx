@@ -376,7 +376,7 @@ describe('審判の担当（仕様 2026-12-30-fifth-rules.md）', () => {
 });
 
 describe('MyPage（mock の画面）', () => {
-  test('お知らせの登録と「名前を選ぶ画面に戻る」を出さない', () => {
+  test('お知らせの登録は出さず、「名前を選ぶ画面に戻る」は本物と同じく出す', () => {
     render(
       <MyPage
         profile={profile}
@@ -384,11 +384,11 @@ describe('MyPage（mock の画面）', () => {
         remainingCount={1}
         matches={[nextMatch]}
         refereeDuties={[]}
-        showAccountActions={false}
+        showPushOptIn={false}
       />
     );
 
-    expect(screen.queryByText(/名前を選ぶ画面に戻る/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /名前を選ぶ画面に戻る/ })).toBeInTheDocument();
     expect(screen.queryByText(/お知らせ/)).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 import { pageMetadata } from '@/config/page-meta';
 import { findBracketData } from '@/db/bracket';
-import { loadMockViewer } from '@/server/mock-page';
+import { requireMockViewer } from '@/server/mock-page';
 import { BracketPage } from '@/ui/bracket/bracket-page';
 import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
 import { ErrorBlock } from '@/ui/components/error-block';
@@ -12,7 +12,7 @@ export const metadata = pageMetadata('bracket');
 
 /** 試し用の対戦表。順位は伏せない。参加者一覧は mock/ に無いので入口を出さない。 */
 export default async function Page() {
-  const { competition, session } = await loadMockViewer();
+  const { competition, session } = await requireMockViewer();
   if (!competition) return null;
 
   const state = await loadBracketPage(

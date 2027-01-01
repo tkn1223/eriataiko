@@ -1,25 +1,37 @@
 import { pageMetadata } from '@/config/page-meta';
 import { findMyPageData } from '@/db/me';
-import { loadMockViewer } from '@/server/mock-page';
+import { requireMockViewer } from '@/server/mock-page';
 import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
 import { ErrorBlock } from '@/ui/components/error-block';
+import { EntryGate } from '@/ui/enter/entry-gate';
 import { MyPage } from '@/ui/me/my-page';
+import { NavbarSubtitle } from '@/ui/navbar-subtitle';
 import { buildMyPageView, type MyPageView } from '@/usecases/build-my-page-view';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata = pageMetadata('me');
 
-/** 試し用のマイページ。誰として見るかは、画面の上の「いまの自分」欄で選ぶ。 */
+/** 試し用のマイページ。流れは本物（`(app)/me`）と同じで、お知らせの登録だけ出さない。 */
 export default async function Page() {
-  const { competition, session } = await loadMockViewer();
+  const { competition, options, session } = await requireMockViewer();
   if (!competition) return null;
 
+  // 観戦者には、本物の myページと同じく名前選びを出す
   if (session?.role !== 'player') {
     return (
-      <p className="px-4 py-8 text-center text-[15px] font-bold">
-        上の「いまの自分」で名前を選んでください
-      </p>
+      <div className="mx-auto max-w-md px-4 pt-5 pb-7">
+        <NavbarSubtitle>myページ · 名前を選ぶ</NavbarSubtitle>
+        <EntryGate
+          competitionName={competition.name}
+          entrants={options.entrants}
+          teams={options.teams}
+          divisions={options.divisions}
+          embedded
+          sessionPath="/api/mock/session"
+          afterEnterPath="/mock/me"
+        />
+      </div>
     );
   }
 
@@ -54,7 +66,7 @@ export default async function Page() {
       remainingCount={view.remainingCount}
       matches={view.matches}
       refereeDuties={view.refereeDuties}
-      showAccountActions={false}
+      showPushOptIn={false}
     />
   );
 }

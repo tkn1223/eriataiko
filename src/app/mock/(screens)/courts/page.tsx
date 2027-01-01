@@ -1,6 +1,6 @@
 import { pageMetadata } from '@/config/page-meta';
 import { findCourtsData } from '@/db/courts';
-import { loadMockViewer } from '@/server/mock-page';
+import { requireMockViewer } from '@/server/mock-page';
 import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
 import { CourtsPage } from '@/ui/courts/courts-page';
 import { loadCourtsPage } from '@/usecases/load-courts-page';
@@ -11,7 +11,7 @@ export const metadata = pageMetadata('courts');
 
 /** 試し用の試合速報。本物（`(app)/courts`）と同じ部品を、試し用の大会で呼ぶ。 */
 export default async function Page() {
-  const { competition, session } = await loadMockViewer();
+  const { competition, session } = await requireMockViewer();
   // 試し用の大会が無いときの案内は、外枠が出す
   if (!competition) return null;
 

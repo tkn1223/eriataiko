@@ -1,5 +1,6 @@
 'use client';
 
+import NextLink from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import {
@@ -150,6 +151,21 @@ export function ReleaseSettings({ release }: { release: ReleaseState }) {
           })}
         </ul>
       </section>
+
+      <NextLink
+        href="/mock"
+        className="court-card mt-3 flex min-h-14 items-center gap-3 rounded-[18px] px-[14px] py-3"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-black">試し用の画面</span>
+          <span className="text-icon-muted mt-0.5 block text-[12px] font-semibold">
+            架空の大会で、入場から点の入力まで試せます
+          </span>
+        </span>
+        <span aria-hidden="true" className="text-icon-muted shrink-0 text-[20px] font-bold">
+          ›
+        </span>
+      </NextLink>
 
       <div className="pt-5 text-center">
         <button

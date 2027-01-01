@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation';
 import { pageMetadata } from '@/config/page-meta';
+import { isAdmin } from '@/server/admin-session';
 import { loadMockViewer } from '@/server/mock-page';
+import { AdminSettingsLink } from '@/ui/admin/admin-login';
 import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
 import { EntryGate } from '@/ui/enter/entry-gate';
 import { MockBanner } from '@/ui/mock/mock-banner';
@@ -27,6 +29,8 @@ export default async function MockEnterPage() {
   // 入場済みの人には出さない（本物と同じ）。try の外で呼ぶ（redirect は例外を投げて止める作り）
   if (viewer?.session) redirect('/mock/courts');
 
+  const admin = await isAdmin();
+
   return (
     <div className="bg-paper min-h-dvh">
       <MockBanner />
@@ -44,6 +48,7 @@ export default async function MockEnterPage() {
           divisions={viewer.options.divisions}
           sessionPath="/api/mock/session"
           afterEnterPath="/mock/courts"
+          footer={admin ? <AdminSettingsLink /> : undefined}
         />
       )}
     </div>

@@ -3,10 +3,10 @@ import { pageMetadata } from '@/config/page-meta';
 import { isAdmin } from '@/server/admin-session';
 import { loadMockViewer } from '@/server/mock-page';
 import { AdminSettingsLink } from '@/ui/admin/admin-login';
-import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
-import { EntryGate } from '@/ui/enter/entry-gate';
-import { MockBanner } from '@/ui/mock/mock-banner';
-import { MockMissing } from '@/ui/mock/mock-missing';
+import { ConnectionErrorBlock } from '@/mock/ui/components/connection-error-block';
+import { EntryGate } from '@/mock/ui/enter/entry-gate';
+import { MockBanner } from '@/mock/only/mock-banner';
+import { MockMissing } from '@/mock/only/mock-missing';
 
 // 入場状態（Cookie）を見るので常に動的レンダリング
 export const dynamic = 'force-dynamic';

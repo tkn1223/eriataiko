@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import { MockBanner } from '@/ui/mock/mock-banner';
+import { MockBanner } from '@/mock/only/mock-banner';
 
 test('帯に、試しの画面であることを出す', () => {
   render(<MockBanner />);

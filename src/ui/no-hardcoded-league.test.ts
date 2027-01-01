@@ -23,9 +23,9 @@ function withoutComments(source: string): string {
 
 describe('画面の文字', () => {
   test('src/ の画面に「予選リーグ」の決め打ちが残っていない', () => {
-    const offenders = [...sourceFiles('src/ui'), ...sourceFiles('src/app')].filter((path) =>
-      /予選(リーグ|の)/.test(withoutComments(readFileSync(path, 'utf8')))
-    );
+    const offenders = ['src/ui', 'src/mock', 'src/app']
+      .flatMap(sourceFiles)
+      .filter((path) => /予選(リーグ|の)/.test(withoutComments(readFileSync(path, 'utf8'))));
     expect(offenders).toEqual([]);
   });
 });

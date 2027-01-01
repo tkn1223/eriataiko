@@ -1,10 +1,10 @@
 import { pageMetadata } from '@/config/page-meta';
 import { findBracketData } from '@/db/bracket';
 import { requireMockViewer } from '@/server/mock-page';
-import { BracketPage } from '@/ui/bracket/bracket-page';
-import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
-import { ErrorBlock } from '@/ui/components/error-block';
-import { loadBracketPage } from '@/usecases/load-bracket-page';
+import { BracketPage } from '@/mock/ui/bracket/bracket-page';
+import { ConnectionErrorBlock } from '@/mock/ui/components/connection-error-block';
+import { ErrorBlock } from '@/mock/ui/components/error-block';
+import { loadBracketPage } from '@/mock/usecases/load-bracket-page';
 
 export const dynamic = 'force-dynamic';
 

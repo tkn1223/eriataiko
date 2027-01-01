@@ -1,9 +1,9 @@
 import { pageMetadata } from '@/config/page-meta';
 import { findCourtsData } from '@/db/courts';
 import { requireMockViewer } from '@/server/mock-page';
-import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
-import { CourtsPage } from '@/ui/courts/courts-page';
-import { loadCourtsPage } from '@/usecases/load-courts-page';
+import { ConnectionErrorBlock } from '@/mock/ui/components/connection-error-block';
+import { CourtsPage } from '@/mock/ui/courts/courts-page';
+import { loadCourtsPage } from '@/mock/usecases/load-courts-page';
 
 export const dynamic = 'force-dynamic';
 

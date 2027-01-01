@@ -40,6 +40,12 @@ describe('公開の設定', () => {
     expect(toggle('順位')).toHaveAttribute('aria-checked', 'false');
   });
 
+  test('試し用の画面（/mock）へ行ける', () => {
+    view(true, false, false);
+
+    expect(screen.getByRole('link', { name: /試し用の画面/ })).toHaveAttribute('href', '/mock');
+  });
+
   test('「順位」は「組み合わせ」を公開してからでないと押せない', () => {
     view(true, false, false);
     expect(toggle('順位')).toBeDisabled();

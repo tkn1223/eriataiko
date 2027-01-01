@@ -2,8 +2,8 @@ import { matchesLoadFailure } from '@/app/(app)/matches/load-failure';
 import { pageMetadata } from '@/config/page-meta';
 import { findMatchesBoardData } from '@/db/matches-board';
 import { requireMockViewer } from '@/server/mock-page';
-import { MatchesPage } from '@/ui/matches/matches-page';
-import { loadMatchesPage } from '@/usecases/load-matches-page';
+import { MatchesPage } from '@/mock/ui/matches/matches-page';
+import { loadMatchesPage } from '@/mock/usecases/load-matches-page';
 
 export const dynamic = 'force-dynamic';
 

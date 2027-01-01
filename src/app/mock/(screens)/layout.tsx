@@ -1,10 +1,11 @@
 import { TOURNAMENT_NAME } from '@/config/tournament';
 import { MATCH_DAY_MENU } from '@/domain/release';
+import { isAdmin } from '@/server/admin-session';
 import { loadMockViewer } from '@/server/mock-page';
-import { AppShell } from '@/ui/app-shell';
-import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
-import { MockBanner } from '@/ui/mock/mock-banner';
-import { MockMissing } from '@/ui/mock/mock-missing';
+import { AppShell } from '@/mock/ui/app-shell';
+import { ConnectionErrorBlock } from '@/mock/ui/components/connection-error-block';
+import { MockBanner } from '@/mock/only/mock-banner';
+import { MockMissing } from '@/mock/only/mock-missing';
 
 // 入場状態（Cookie）を見るので常に動的レンダリング
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,8 @@ export const dynamic = 'force-dynamic';
  * 仕様: docs/specs/2026-12-31-mock-competition.md
  */
 export default async function MockLayout({ children }: LayoutProps<'/mock'>) {
+  // 管理者には本物と同じ［管理］を出す（ホーム画面から開くと、戻るボタンが無いため）
+  const admin = await isAdmin();
   let competition: Awaited<ReturnType<typeof loadMockViewer>>['competition'] = null;
   let connectionError: string | null = null;
   try {
@@ -27,7 +30,12 @@ export default async function MockLayout({ children }: LayoutProps<'/mock'>) {
   }
 
   return (
-    <AppShell title={competition?.name ?? TOURNAMENT_NAME} menu={MATCH_DAY_MENU} hrefPrefix="/mock">
+    <AppShell
+      title={competition?.name ?? TOURNAMENT_NAME}
+      menu={MATCH_DAY_MENU}
+      isAdmin={admin}
+      hrefPrefix="/mock"
+    >
       <MockBanner />
       {connectionError !== null ? (
         <div className="px-4 py-8">

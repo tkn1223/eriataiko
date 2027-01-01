@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { loadTestEnv } from '../tests/load-env.mjs';
 import {
   deleteLocalMockCompetition,
   resetLocalMockCompetition,
@@ -83,6 +84,23 @@ test('名前を選ぶとマイページがその人になり、「名前を選�
   await page.getByRole('button', { name: /名前を選ぶ画面に戻る/ }).click();
   await expect(page).toHaveURL(/\/mock\/enter$/);
   await expect(page.getByText('あなたのチームを選んでください')).toBeVisible();
+});
+
+test('管理者は公開の設定から mock/ へ行き、［管理］で戻れる', async ({ page }) => {
+  const login = await page.request.post('/api/admin/session', {
+    data: { passcode: loadTestEnv().ADMIN_PASSCODE },
+  });
+  expect(login.ok()).toBe(true);
+
+  await page.goto('/admin/releases');
+  await page.getByRole('link', { name: /試し用の画面/ }).click();
+  await expect(page).toHaveURL(/\/mock\/enter$/);
+  await expect(page.getByRole('link', { name: '公開の設定' })).toBeVisible();
+
+  await page.getByRole('button', { name: /観戦の方はこちら/ }).click();
+  await expect(page).toHaveURL(/\/mock\/courts$/);
+  await page.getByRole('link', { name: '管理' }).click();
+  await expect(page).toHaveURL(/\/admin\/releases$/);
 });
 
 for (const width of [390, 375]) {

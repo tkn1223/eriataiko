@@ -1,4 +1,4 @@
-import { ErrorBlock } from '@/ui/components/error-block';
+import { ErrorBlock } from '@/mock/ui/components/error-block';
 
 /** 試し用の大会がデータベースに無いときの案内。 */
 export function MockMissing() {

@@ -1,12 +1,12 @@
 import { pageMetadata } from '@/config/page-meta';
 import { findMyPageData } from '@/db/me';
 import { requireMockViewer } from '@/server/mock-page';
-import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
-import { ErrorBlock } from '@/ui/components/error-block';
-import { EntryGate } from '@/ui/enter/entry-gate';
-import { MyPage } from '@/ui/me/my-page';
-import { NavbarSubtitle } from '@/ui/navbar-subtitle';
-import { buildMyPageView, type MyPageView } from '@/usecases/build-my-page-view';
+import { ConnectionErrorBlock } from '@/mock/ui/components/connection-error-block';
+import { ErrorBlock } from '@/mock/ui/components/error-block';
+import { EntryGate } from '@/mock/ui/enter/entry-gate';
+import { MyPage } from '@/mock/ui/me/my-page';
+import { NavbarSubtitle } from '@/mock/ui/navbar-subtitle';
+import { buildMyPageView, type MyPageView } from '@/mock/usecases/build-my-page-view';
 
 export const dynamic = 'force-dynamic';
 

@@ -24,6 +24,8 @@ tools: Read, Write, Edit, Bash, Grep, Glob
 
 ### 2. このプロジェクトで外せない決まり
 
+- **mock の直しなのに、本番の画面や共通のもの（`AGENTS.md` の「どこを直すか」）が変わっていないか**
+- 本番を直したとき、同じ直しを mock にも写したか（`npm run mock:status`）
 - 書き込みが `src/app/api/**` を通っているか。ブラウザから直接 DB に書いていないか
 - `requirePlayer()` を通さずに書き込んでいる箇所はないか
 - `getSupabaseAdminClient()` が Route Handler の外で使われていないか

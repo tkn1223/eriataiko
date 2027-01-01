@@ -2,10 +2,10 @@ import { TOURNAMENT_NAME } from '@/config/tournament';
 import { MATCH_DAY_MENU } from '@/domain/release';
 import { isAdmin } from '@/server/admin-session';
 import { loadMockViewer } from '@/server/mock-page';
-import { AppShell } from '@/ui/app-shell';
-import { ConnectionErrorBlock } from '@/ui/components/connection-error-block';
-import { MockBanner } from '@/ui/mock/mock-banner';
-import { MockMissing } from '@/ui/mock/mock-missing';
+import { AppShell } from '@/mock/ui/app-shell';
+import { ConnectionErrorBlock } from '@/mock/ui/components/connection-error-block';
+import { MockBanner } from '@/mock/only/mock-banner';
+import { MockMissing } from '@/mock/only/mock-missing';
 
 // 入場状態（Cookie）を見るので常に動的レンダリング
 export const dynamic = 'force-dynamic';
